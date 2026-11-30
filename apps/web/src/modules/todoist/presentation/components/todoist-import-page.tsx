@@ -17,7 +17,7 @@ const LINK_ERROR_COPY: Record<string, string> = {
 }
 
 interface TodoistImportPageProps {
-	/** Better Auth's `?error=` when Todoist sent the browser back without a link. */
+	/** Better Auth's `?error=` when Todoist sent the browser back without a link; `alreadyLinked`, a racing link of the account already stored, reads as connected. */
 	linkError?: string
 }
 
@@ -26,7 +26,9 @@ export function TodoistImportPage({
 	linkError,
 }: Readonly<TodoistImportPageProps>) {
 	const status = useQuery(orpcQuery.todoist.status.queryOptions())
-	const isConnected = status.data?.connected === true && !linkError
+	const failedLink =
+		linkError === LINK_ERRORS.alreadyLinked ? undefined : linkError
+	const isConnected = status.data?.connected === true && !failedLink
 	const preview = useQuery(
 		orpcQuery.todoist.preview.queryOptions({
 			enabled: isConnected,
@@ -93,11 +95,11 @@ export function TodoistImportPage({
 				</div>
 			)
 
-		if (linkError)
+		if (failedLink)
 			return (
 				<>
 					<p className="text-sm text-danger" role="alert">
-						{LINK_ERROR_COPY[linkError] ?? TODOIST_COPY.linkFailed}
+						{LINK_ERROR_COPY[failedLink] ?? TODOIST_COPY.linkFailed}
 					</p>
 
 					{renderAction(TODOIST_COPY.introContinue)}
