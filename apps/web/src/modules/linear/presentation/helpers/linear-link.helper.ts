@@ -10,17 +10,20 @@ import type { LinearStatus } from '@soonlane/contracts'
 import type { QueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 
-/** What `/linear` reads from its URL: `returned` once Linear sent the browser back, with Better Auth's `error` when nothing was linked; `reconnect` names a connection to replace. */
+/**
+ * What `/linear` reads from its URL: `returned` once Linear sent the browser back, with Better Auth's `error` when nothing was linked and `known`, the
+ * comma-separated ids of the connections the link started with; `reconnect` names a connection to replace.
+ */
 export interface LinearLinkSearch {
 	error?: string
 	returned?: boolean
+	known?: string
 	reconnect?: string
 }
 
 const LINK_ERROR_COPY: Record<string, string> = {
 	[LINK_ERRORS.denied]: LINEAR_COPY.errorCancelled,
 	[LINK_ERRORS.alreadyUsed]: LINEAR_COPY.errorTaken,
-	[LINK_ERRORS.alreadyLinked]: LINEAR_COPY.errorWorkspaceTaken,
 }
 
 async function readStatus(queryClient: QueryClient) {
@@ -34,11 +37,14 @@ async function readStatus(queryClient: QueryClient) {
 	}
 }
 
-/** The newest connection's workspace, the one a link that just came back added. */
-function toConnectedToast(status: LinearStatus | undefined) {
+/** Names the workspace the link added; a re-link of a connected workspace adds none, so it reads "Linear connected". */
+function toConnectedToast(status: LinearStatus | undefined, known = '') {
 	if (status?.state !== 'connected') return LINEAR_COPY.errorConnect
 
-	const workspace = status.connections.at(-1)?.workspace
+	const knownIds = new Set(known.split(','))
+	const workspace = status.connections.find(
+		({ id }) => !knownIds.has(id)
+	)?.workspace
 
 	return workspace
 		? LINEAR_COPY.toastWorkspaceConnected.replace('{workspace}', workspace)
@@ -46,13 +52,18 @@ function toConnectedToast(status: LinearStatus | undefined) {
 }
 
 /** A lapsed connection is closed first, so the new link replaces it; `true` once the browser is on its way to Linear's consent screen. */
-async function startLink(lapsedId: string | undefined) {
+async function startLink(status: LinearStatus, lapsedId: string | undefined) {
+	const known =
+		status.state === 'connected'
+			? status.connections.map(({ id }) => id).filter(id => id !== lapsedId)
+			: []
+
 	try {
 		if (lapsedId) await orpcQuery.linear.disconnect.call({ id: lapsedId })
 
 		const { error } = await linkAccount(
 			LINEAR_PROVIDER_ID,
-			`${LINEAR_CONNECT_PATH}?returned=true`
+			`${LINEAR_CONNECT_PATH}?returned=true&known=${known.join(',')}`
 		)
 
 		return !error
@@ -68,7 +79,7 @@ async function startLink(lapsedId: string | undefined) {
  */
 export async function runLinearLink(
 	queryClient: QueryClient,
-	{ error, returned, reconnect }: Readonly<LinearLinkSearch>
+	{ error, returned, known, reconnect }: Readonly<LinearLinkSearch>
 ) {
 	const status = await readStatus(queryClient)
 
@@ -76,7 +87,7 @@ export async function runLinearLink(
 		toast(
 			error
 				? (LINK_ERROR_COPY[error] ?? LINEAR_COPY.errorConnect)
-				: toConnectedToast(status)
+				: toConnectedToast(status, known)
 		)
 
 		return false
@@ -89,7 +100,7 @@ export async function runLinearLink(
 			: undefined
 
 	if (replaced?.state === 'connected') return false
-	if (status && (await startLink(replaced?.id))) return true
+	if (status && (await startLink(status, replaced?.id))) return true
 
 	toast(LINEAR_COPY.errorConnect)
 

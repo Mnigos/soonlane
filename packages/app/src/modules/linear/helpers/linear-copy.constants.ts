@@ -17,7 +17,6 @@ export const LINEAR_COPY = {
 	errorConnect: 'Could not connect Linear. Try again.',
 	errorTaken:
 		'This Linear account is already connected to another Soonlane account.',
-	errorWorkspaceTaken: 'This Linear workspace is already connected.',
 	errorDisconnect: 'Could not disconnect Linear. Try again.',
 	errorCancelled: 'Linear was not connected.',
 	chipLabel: 'Linear',
