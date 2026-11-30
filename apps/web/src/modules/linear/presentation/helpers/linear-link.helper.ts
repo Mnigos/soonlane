@@ -74,7 +74,7 @@ async function startLink(status: LinearStatus, lapsedId: string | undefined) {
 
 /**
  * The `/linear` page's whole job, run once in the browser: back from Linear it toasts how the link ended, and otherwise it links another workspace,
- * or with `reconnect` replaces that connection unless it is healthy. `true` once the browser is leaving for Linear; otherwise the page goes on to
+ * or with `reconnect` replaces that connection only when it lapsed, leaving a healthy one alone and refusing one Linear could not read. `true` once the browser is leaving for Linear; otherwise the page goes on to
  * Upcoming, whose toaster shows what was toasted here.
  */
 export async function runLinearLink(
@@ -99,8 +99,11 @@ export async function runLinearLink(
 			? status.connections.find(({ id }) => id === reconnect)
 			: undefined
 
+	// Only a lapsed connection is closed first: a failed read says nothing about the grant, which a disconnect would revoke.
+	const canLink = status !== undefined && replaced?.state !== 'failed'
+
 	if (replaced?.state === 'connected') return false
-	if (status && (await startLink(status, replaced?.id))) return true
+	if (canLink && (await startLink(status, replaced?.id))) return true
 
 	toast(LINEAR_COPY.errorConnect)
 
