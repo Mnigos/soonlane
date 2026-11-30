@@ -13,6 +13,8 @@ interface UpcomingRangeProps {
 	/** The first range's error is shown above Overdue instead. */
 	showsError: boolean
 	onComplete: (task: Task) => void
+	/** The tasks completed today, given to the range that holds today. */
+	completed?: Task[]
 	sectionRef: (date: CalendarDate) => RefCallback<HTMLElement>
 	/** Given to the last range only: appends more days when its end comes near. */
 	onLoadMore?: () => void
@@ -32,6 +34,7 @@ export const UpcomingRange = memo(function UpcomingRange({
 	today,
 	showsError,
 	onComplete,
+	completed,
 	sectionRef,
 	onLoadMore,
 }: Readonly<UpcomingRangeProps>) {
@@ -54,6 +57,7 @@ export const UpcomingRange = memo(function UpcomingRange({
 
 			{days.map(date => (
 				<DaySection
+					completed={date === today ? completed : undefined}
 					date={date}
 					isLoading={isPending}
 					key={date}

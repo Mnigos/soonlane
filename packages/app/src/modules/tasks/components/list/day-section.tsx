@@ -6,6 +6,8 @@ import { getHostPorts } from '../../../../host-ports.client'
 import { useOpenEditor } from '../../hooks/use-open-editor'
 import { TaskComposer } from '../composer/task-composer'
 import { AddTaskRow } from './add-task-row'
+import { CompletedTaskList } from './completed-task-list'
+import { CompletedToggle } from './completed-toggle'
 import { TaskList } from './task-list'
 
 interface DaySectionProps {
@@ -14,6 +16,8 @@ interface DaySectionProps {
 	tasks: Task[]
 	isLoading: boolean
 	onComplete: (task: Task) => void
+	/** The tasks completed today, given only to today's section in Today and Upcoming; collapsed behind a count in the heading on every visit. */
+	completed?: Task[]
 	/** Off in a label or project view, which has one Add task row at its bottom. */
 	hasAddTask?: boolean
 	ref?: Ref<HTMLElement>
@@ -25,6 +29,7 @@ export function DaySection({
 	tasks,
 	isLoading,
 	onComplete,
+	completed,
 	hasAddTask = true,
 	ref,
 }: Readonly<DaySectionProps>) {
@@ -32,7 +37,9 @@ export function DaySection({
 	const { openEditorId, setOpenEditorId } = useOpenEditor()
 	const isAdding = openEditorId === date
 	const [shouldFocusAddTask, setShouldFocusAddTask] = useState(false)
+	const [isCompletedOpen, setIsCompletedOpen] = useState(false)
 	const headingId = `day-${date}-heading`
+	const completedId = `day-${date}-completed`
 
 	function openComposer() {
 		setOpenEditorId(date)
@@ -57,15 +64,26 @@ export function DaySection({
 			id={`day-${date}`}
 			ref={ref}
 		>
-			<h2
-				className={cn(
-					'border-b pb-2 text-sm font-semibold',
-					date === today ? 'text-foreground' : 'text-muted-foreground'
+			<div className="flex items-center justify-between gap-4 border-b pb-2">
+				<h2
+					className={cn(
+						'text-sm font-semibold',
+						date === today ? 'text-foreground' : 'text-muted-foreground'
+					)}
+					id={headingId}
+				>
+					{getDayHeading(date, today)}
+				</h2>
+
+				{completed && completed.length > 0 && (
+					<CompletedToggle
+						controls={completedId}
+						count={completed.length}
+						isOpen={isCompletedOpen}
+						onToggle={() => setIsCompletedOpen(open => !open)}
+					/>
 				)}
-				id={headingId}
-			>
-				{getDayHeading(date, today)}
-			</h2>
+			</div>
 
 			<TaskList
 				isLoading={isLoading}
@@ -73,6 +91,10 @@ export function DaySection({
 				tasks={tasks}
 				today={today}
 			/>
+
+			{isCompletedOpen && completed && completed.length > 0 && (
+				<CompletedTaskList id={completedId} tasks={completed} today={today} />
+			)}
 
 			{hasAddTask &&
 				(isAdding ? (

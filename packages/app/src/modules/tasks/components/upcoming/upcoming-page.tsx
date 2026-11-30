@@ -17,6 +17,7 @@ import { getHostPorts } from '../../../../host-ports.client'
 import { isEmptyTaskList } from '../../helpers/task-list.helper'
 import { useActiveDay } from '../../hooks/use-active-day'
 import { useCompleteTask } from '../../hooks/use-complete-task'
+import { useCompletedTasksQuery } from '../../hooks/use-completed-tasks-query'
 import { useTasksQuery } from '../../hooks/use-tasks-query'
 import { useTodoistOffer } from '../../hooks/use-todoist-offer'
 import { OverdueSection } from '../list/overdue-section'
@@ -56,6 +57,7 @@ export function UpcomingPage({ today }: Readonly<UpcomingPageProps>) {
 		isListEmpty: isSuccess && isEmptyTaskList(data),
 	})
 	const { completeTask } = useCompleteTask(today)
+	const completed = useCompletedTasksQuery(today).data?.tasks
 	const loadMore = useCallback(
 		(trigger: RangeLoadTrigger) => {
 			capture('upcoming_range_loaded', {
@@ -146,6 +148,7 @@ export function UpcomingPage({ today }: Readonly<UpcomingPageProps>) {
 
 						{ranges.map(({ from, to }, index) => (
 							<UpcomingRange
+								completed={index === 0 ? completed : undefined}
 								from={from}
 								key={from}
 								onComplete={completeTask}
