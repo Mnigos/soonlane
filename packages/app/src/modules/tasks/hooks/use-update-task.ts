@@ -44,6 +44,7 @@ function getEditedGoal(
  * Saves an edited task at once (optimistically), moving it to wherever its new date, labels and project belong.
  * A NOT_FOUND (the task or its new project was deleted) puts the task back and toasts the server's message.
  * A goal the progress already reaches completes the task with the "Task completed" toast and Undo, like a log.
+ * `saveTask` is the same save as a promise, for work that must follow it once the card has closed.
  */
 export function useUpdateTask(today: CalendarDate) {
 	const queryClient = useQueryClient()
@@ -168,5 +169,5 @@ export function useUpdateTask(today: CalendarDate) {
 		})
 	)
 
-	return { updateTask: update.mutate }
+	return { updateTask: update.mutate, saveTask: update.mutateAsync }
 }

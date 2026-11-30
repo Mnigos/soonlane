@@ -1,7 +1,11 @@
+import { LINEAR_IDENTIFIER_PATTERN } from '@soonlane/domain'
+
 /** An issue's link, with or without the scheme: `linear.app/<workspace>/issue/<identifier>/<slug>`. */
-const ISSUE_LINK =
-	/^(?:https?:\/\/)?linear\.app\/[\w-]+\/issue\/([a-z][a-z0-9]*-\d+)(?:[/?#]|$)/iu
-const IDENTIFIER = /^[a-z][a-z0-9]*-\d+$/iu
+const ISSUE_LINK = new RegExp(
+	String.raw`^(?:https?:\/\/)?linear\.app\/[\w-]+\/issue\/(${LINEAR_IDENTIFIER_PATTERN})(?:[/?#]|$)`,
+	'iu'
+)
+const IDENTIFIER = new RegExp(`^${LINEAR_IDENTIFIER_PATTERN}$`, 'iu')
 const OTHER_LINK = /^(?:https?:\/\/|www\.)\S*$/iu
 
 export type LinearIssueQuery =

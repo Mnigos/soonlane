@@ -3,6 +3,7 @@ import {
 	type ComponentProps,
 	type KeyboardEvent,
 	type MouseEvent,
+	type RefObject,
 	type SyntheticEvent,
 	useRef,
 } from 'react'
@@ -10,6 +11,15 @@ import { splitByRanges, type TextRange } from '../../helpers/text-range.helper'
 
 interface DismissibleRange extends TextRange {
 	onDismiss: () => void
+}
+
+interface HighlightLayerProps {
+	value: string
+	highlights: TextRange[]
+	dismissible: TextRange[]
+	className: string | undefined
+	isMultiline: boolean
+	layerRef: RefObject<HTMLSpanElement | null>
 }
 
 interface HighlightedInputProps extends ComponentProps<'input'> {
@@ -20,11 +30,77 @@ interface HighlightedInputProps extends ComponentProps<'input'> {
 	dismissible: DismissibleRange[]
 }
 
+interface HighlightedTextareaProps extends ComponentProps<'textarea'> {
+	value: string
+	/** Non-overlapping character ranges of `value` to tint. */
+	highlights: TextRange[]
+}
+
 /**
- * A native text input with a tint behind some of its words, like Todoist's
- * task name. The tint is a copy of the text in transparent ink under the
- * input, so caret, selection and IME stay the input's own.
+ * The tint behind a field's words: a copy of the text in transparent ink under the field, so caret, selection and IME
+ * stay the field's own. It takes the field's classes, so font, line height and wrapping match.
  */
+function HighlightLayer({
+	value,
+	highlights,
+	dismissible,
+	className,
+	isMultiline,
+	layerRef,
+}: Readonly<HighlightLayerProps>) {
+	return (
+		<div
+			aria-hidden
+			className={cn(
+				className,
+				'ph-mask pointer-events-none absolute -inset-x-1 inset-y-0 overflow-hidden px-1 text-transparent select-none',
+				!isMultiline && 'flex items-center'
+			)}
+		>
+			<span
+				className={
+					isMultiline
+						? 'block wrap-break-word whitespace-pre-wrap'
+						: 'whitespace-pre'
+				}
+				ref={layerRef}
+			>
+				{splitByRanges(value, highlights).map(({ start, text, isRange }) =>
+					isRange ? (
+						<span
+							className="-mx-0.5 rounded-sm bg-primary/40 px-0.5 py-0.5"
+							data-dismissible={
+								dismissible.some(range => range.start === start)
+									? start
+									: undefined
+							}
+							key={start}
+						>
+							{text}
+						</span>
+					) : (
+						text
+					)
+				)}
+			</span>
+		</div>
+	)
+}
+
+/** Keeps the tint under the text as the field scrolls; a caret move can scroll it without a scroll event. */
+function followScroll(
+	layer: HTMLSpanElement | null,
+	event: SyntheticEvent<HTMLInputElement | HTMLTextAreaElement>
+) {
+	const { scrollLeft, scrollTop } = event.currentTarget
+
+	layer?.style.setProperty(
+		'transform',
+		`translate(${-scrollLeft}px, ${-scrollTop}px)`
+	)
+}
+
+/** A native text input with a tint behind some of its words, like Todoist's task name. */
 export function HighlightedInput({
 	value,
 	highlights,
@@ -36,13 +112,6 @@ export function HighlightedInput({
 	...props
 }: Readonly<HighlightedInputProps>) {
 	const layerRef = useRef<HTMLSpanElement>(null)
-
-	function followScroll(event: SyntheticEvent<HTMLInputElement>) {
-		layerRef.current?.style.setProperty(
-			'transform',
-			`translateX(${-event.currentTarget.scrollLeft}px)`
-		)
-	}
 
 	function dismissOnBackspace(event: KeyboardEvent<HTMLInputElement>) {
 		const { selectionStart, selectionEnd } = event.currentTarget
@@ -83,42 +152,58 @@ export function HighlightedInput({
 
 	return (
 		<div className="relative flex flex-col">
-			<div
-				aria-hidden
-				className={cn(
-					className,
-					'ph-mask pointer-events-none absolute -inset-x-1 inset-y-0 flex items-center overflow-hidden px-1 text-transparent select-none'
-				)}
-			>
-				<span className="whitespace-pre" ref={layerRef}>
-					{splitByRanges(value, highlights).map(({ start, text, isRange }) =>
-						isRange ? (
-							<span
-								className="-mx-0.5 rounded-sm bg-primary/40 px-0.5 py-0.5"
-								data-dismissible={
-									dismissible.some(range => range.start === start)
-										? start
-										: undefined
-								}
-								key={start}
-							>
-								{text}
-							</span>
-						) : (
-							text
-						)
-					)}
-				</span>
-			</div>
+			<HighlightLayer
+				className={className}
+				dismissible={dismissible}
+				highlights={highlights}
+				isMultiline={false}
+				layerRef={layerRef}
+				value={value}
+			/>
 
 			<input
 				{...props}
 				className={cn('relative', className)}
 				onClick={dismissOnClick}
 				onKeyDown={dismissOnBackspace}
-				onScroll={followScroll}
+				onScroll={event => followScroll(layerRef.current, event)}
 				onSelect={event => {
-					followScroll(event)
+					followScroll(layerRef.current, event)
+					onSelect?.(event)
+				}}
+				value={value}
+			/>
+		</div>
+	)
+}
+
+/** A native textarea with the same tint, wrapping its lines as the textarea does. */
+export function HighlightedTextarea({
+	value,
+	highlights,
+	className,
+	onSelect,
+	...props
+}: Readonly<HighlightedTextareaProps>) {
+	const layerRef = useRef<HTMLSpanElement>(null)
+
+	return (
+		<div className="relative flex flex-col">
+			<HighlightLayer
+				className={className}
+				dismissible={[]}
+				highlights={highlights}
+				isMultiline
+				layerRef={layerRef}
+				value={value}
+			/>
+
+			<textarea
+				{...props}
+				className={cn('relative', className)}
+				onScroll={event => followScroll(layerRef.current, event)}
+				onSelect={event => {
+					followScroll(layerRef.current, event)
 					onSelect?.(event)
 				}}
 				value={value}

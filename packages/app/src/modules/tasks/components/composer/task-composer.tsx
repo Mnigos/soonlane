@@ -13,6 +13,7 @@ import { ArrowUp, Check, Plus, X } from 'lucide-react'
 import { type KeyboardEvent, type SubmitEvent, useRef, useState } from 'react'
 import { LinearChip } from '../../../linear/components/linear-chip'
 import { LinearPins } from '../../../linear/components/linear-pins'
+import { useTypedLinearIssues } from '../../../linear/hooks/use-typed-linear-issues'
 import { isSaveShortcut } from '../../helpers/composer-key.helper'
 import { getScheduledDate, getTaskEdit } from '../../helpers/task-edit.helper'
 import { useCreateTaskMutation } from '../../hooks/use-create-task-mutation'
@@ -22,6 +23,7 @@ import { TaskActionsMenu } from '../task/task-actions-menu'
 import { ComingSoonButton } from './coming-soon-button'
 import { DueDateChip } from './due-date-chip'
 import { GoalChip } from './goal-chip'
+import { HighlightedTextarea } from './highlighted-input'
 import { LabelsChip } from './labels-chip'
 import { PriorityChip } from './priority-chip'
 import { ProjectChip } from './project-chip'
@@ -139,8 +141,18 @@ export function TaskComposer({
 	const titleRef = useRef<HTMLInputElement>(null)
 	// isPending lags a render, so a quick second Enter would send the task twice.
 	const isSubmittingRef = useRef(false)
-	const { mutate, isPending, error } = useCreateTaskMutation(source, today)
-	const { updateTask } = useUpdateTask(today)
+	const { mutateAsync, isPending, error } = useCreateTaskMutation(source, today)
+	const { saveTask } = useUpdateTask(today)
+	const { readIssues, pinTypedIssues } = useTypedLinearIssues()
+	// An identifier inside a word the title reads, such as a date, leaves the saved title.
+	const titleIssues = readIssues(title, openedTask?.title).filter(
+		issue =>
+			!highlights.some(
+				({ start, end }) => issue.start < end && start < issue.end
+			)
+	)
+	const descriptionIssues = readIssues(description, openedTask?.description)
+	const typedIssues = [...titleIssues, ...descriptionIssues]
 	const canSubmit = savedTitle.trim() !== '' && !isPending
 	const card = getCardKind(task, parentId)
 
@@ -164,13 +176,17 @@ export function TaskComposer({
 				project,
 			})
 
-			if (edit) updateTask({ ...edit, id: openedTask.id, today })
+			if (edit)
+				void pinTypedIssues(
+					saveTask({ ...edit, id: openedTask.id, today }),
+					typedIssues
+				)
 			onSaved?.()
 			return
 		}
 
 		isSubmittingRef.current = true
-		mutate(
+		const created = mutateAsync(
 			{
 				title: savedTitle,
 				description: description.trim() || undefined,
@@ -200,6 +216,7 @@ export function TaskComposer({
 				},
 			}
 		)
+		void pinTypedIssues(created, typedIssues)
 	}
 
 	/** Every field and chip has it; a popover's own fields do not, so their Enter keeps applying the popover. */
@@ -243,7 +260,7 @@ export function TaskComposer({
 				autoFocus={autoFocus}
 				className={cn(FIELD_CLASS, 'text-base leading-6')}
 				dismissible={dismissible}
-				highlights={highlights}
+				highlights={[...highlights, ...titleIssues]}
 				inputRef={titleRef}
 				onChange={changeTitle}
 				onKeyDown={handleFieldKeys}
@@ -251,12 +268,13 @@ export function TaskComposer({
 				value={title}
 			/>
 
-			<textarea
+			<HighlightedTextarea
 				aria-label="Description"
 				className={cn(
 					FIELD_CLASS,
 					'field-sizing-content max-h-60 resize-none text-label leading-5'
 				)}
+				highlights={descriptionIssues}
 				onChange={event => setDescription(event.target.value)}
 				onKeyDown={handleDescriptionKeys}
 				placeholder="Description"
