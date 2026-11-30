@@ -6,6 +6,7 @@ import { runLinearLink } from '../helpers/linear-link.helper'
 const linearSearchSchema = z.object({
 	error: z.string().optional().catch(undefined),
 	returned: z.boolean().optional().catch(undefined),
+	known: z.string().optional().catch(undefined),
 	reconnect: z.string().optional().catch(undefined),
 })
 
