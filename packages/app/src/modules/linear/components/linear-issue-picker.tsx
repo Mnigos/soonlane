@@ -15,12 +15,12 @@ import {
 	LABEL_ROW_CLASS,
 	PICKER_FIELD_CLASS,
 	PICKER_FIELD_ROW_CLASS,
-	PICKER_NOTE_CLASS,
 } from '../../tasks/helpers/composer-chip.constants'
 import { useDebouncedValue } from '../../tasks/hooks/use-debounced-value'
 import { LINEAR_COPY } from '../helpers/linear-copy.constants'
 import type { useLinearPinMutations } from '../hooks/use-linear-pin-mutations'
 import { LinearConnectPrompt } from './linear-connect-prompt'
+import { LinearSearchNotes } from './linear-search-notes'
 import { LinearStatusIcon } from './linear-status-icon'
 
 const LINEAR_URL = 'https://linear.app'
@@ -137,15 +137,7 @@ export function LinearIssuePicker({
 				)}
 			</ComboboxList>
 
-			{data?.match === 'otherLink' && (
-				<p className={PICKER_NOTE_CLASS}>{LINEAR_COPY.notAnIssueLink}</p>
-			)}
-
-			{data && data.match !== 'otherLink' && issues.length === 0 && (
-				<p className={PICKER_NOTE_CLASS}>{LINEAR_COPY.noResults}</p>
-			)}
-
-			{isError && <p className={PICKER_NOTE_CLASS}>{LINEAR_COPY.loadFailed}</p>}
+			<LinearSearchNotes isError={isError} search={data} />
 
 			{errorText && (
 				<p className="px-3 py-2 text-caption text-danger" role="alert">

@@ -3,7 +3,7 @@ import { getHostPorts } from '../../../host-ports.client'
 import { orpcQuery } from '../../../rpc-query.client'
 import { LINEAR_COPY } from '../helpers/linear-copy.constants'
 
-/** Disconnects one workspace; its toast names the workspace as the cached status read it, since the menu that asked has closed by then. */
+/** Disconnects one workspace; its toast names the workspace as the cached status read it, since the menu that asked has closed by then, and the pins' live status is read again. */
 export function useDisconnectLinearMutation() {
 	const queryClient = useQueryClient()
 	const { showToast } = getHostPorts()
@@ -31,9 +31,14 @@ export function useDisconnectLinearMutation() {
 			},
 			onError: () => showToast(LINEAR_COPY.errorDisconnect),
 			onSettled: async () =>
-				await queryClient.invalidateQueries({
-					queryKey: orpcQuery.linear.status.key(),
-				}),
+				await Promise.all([
+					queryClient.invalidateQueries({
+						queryKey: orpcQuery.linear.status.key(),
+					}),
+					queryClient.invalidateQueries({
+						queryKey: orpcQuery.linear.listIssues.key(),
+					}),
+				]),
 		})
 	)
 }

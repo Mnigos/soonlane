@@ -20,6 +20,13 @@ export interface PinConnection {
 	linearAccountId: string | null
 }
 
+/** Pins kept without a connection, each with the connection Linear found it through. */
+export interface FoundPins {
+	ownerId: UserId
+	id: TaskId
+	found: Pick<ConnectedLinearPin, 'issueId' | 'linearAccountId'>[]
+}
+
 export interface UnpinnedIssue {
 	ownerId: UserId
 	id: TaskId
@@ -40,6 +47,10 @@ export class LinearPinRepository extends Context.Service<
 		readonly list: (
 			pinned: Pick<PinnedIssue, 'ownerId' | 'id'>
 		) => Effect.Effect<PinConnection[], DbError>
+		/** The pins it gave a connection; none for a task the owner lacks. */
+		readonly connect: (
+			found: FoundPins
+		) => Effect.Effect<Pick<PinConnection, 'issueId'>[], DbError>
 	}
 >()('soonlane/LinearPinRepository') {}
 
@@ -65,6 +76,12 @@ export const LinearPinRepositoryLive = Layer.effect(
 
 					return await tasks.find(id)
 				}),
+			connect: ({ ownerId, id, found }) =>
+				db.run(
+					'LinearPinRepository.connect',
+					async database =>
+						await ownedTasks(database, ownerId).connectLinearPins(id, found)
+				),
 			list: ({ ownerId, id }) =>
 				db.run(
 					'LinearPinRepository.list',
