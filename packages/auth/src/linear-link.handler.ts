@@ -114,6 +114,8 @@ const tokenResponseSchema = z.looseObject({ access_token: z.string().min(1) })
 
 /** Linear answers a refresh token it no longer honours (revoked, expired or spent) with a client error; a server error or no answer is an outage. */
 const REFUSED_REFRESH_STATUSES = new Set([400, 401])
+/** Client errors about Soonlane's own app, such as a wrong client secret, rather than the user's grant; a Reconnect would not mend them. */
+const CLIENT_ERRORS = new Set(['invalid_client', 'unauthorized_client'])
 
 /** Better Auth's own Linear refresh with a deadline: the default sends no signal, so a silent token endpoint would hold the API's refresh permit up to Bun's 5-minute idle timeout. */
 async function refreshLinearToken(
@@ -134,8 +136,15 @@ async function refreshLinearToken(
 		signal: AbortSignal.timeout(LINEAR_TIMEOUT_MS),
 	})
 
-	if (error && REFUSED_REFRESH_STATUSES.has(error.status)) markRefreshRefused()
-	if (error) throw new Error(String(error.status))
+	if (error) {
+		const reason: unknown = 'error' in error ? error.error : undefined
+		const isClientError =
+			typeof reason === 'string' && CLIENT_ERRORS.has(reason)
+
+		if (REFUSED_REFRESH_STATUSES.has(error.status) && !isClientError)
+			markRefreshRefused()
+		throw new Error(String(error.status))
+	}
 
 	return getOAuth2Tokens(data)
 }
