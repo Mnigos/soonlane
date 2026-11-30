@@ -11,10 +11,7 @@ import { requireTask } from '@/modules/tasks/application/tasks.service.helper'
 import type { TaskNotFound } from '@/modules/tasks/domain/task.errors'
 import { AppConfig } from '@/platform/config/app.config'
 import type { DbError } from '@/platform/db/db.errors'
-import {
-	type LinearIssueQuery,
-	parseLinearIssueQuery,
-} from '../domain/linear-issue-query.helper'
+import { parseLinearIssueQuery } from '../domain/linear-issue-query.helper'
 import {
 	LinearConnectionLapsed,
 	LinearIssueNotFound,
@@ -29,12 +26,18 @@ import {
 	LinearAccountRepository,
 } from '../infrastructure/linear-account.repository'
 import { LinearPinRepository } from '../infrastructure/linear-pin.repository'
-import { LinearApi } from './linear-api.port'
+import { LinearApi, type LinearRead } from './linear-api.port'
+import {
+	type ConnectionRead,
+	type ConnectionReads,
+	findMatching,
+	isConnected,
+} from './linear-read.helper'
 
 export class LinearService extends Context.Service<
 	LinearService,
 	{
-		/** Refreshes the access token first when it is about to expire; a grant Linear refuses reads as lapsed. */
+		/** Refreshes an access token first when it is about to expire; a grant Linear refuses reads as lapsed. */
 		readonly status: (
 			ownerId: UserId
 		) => Effect.Effect<LinearStatus, LinearReadFailed | DbError>
@@ -44,7 +47,7 @@ export class LinearService extends Context.Service<
 		) => Effect.Effect<LinearIssueSearch, LinearReadFailed | DbError>
 		readonly listIssues: (
 			ownerId: UserId,
-			ids: readonly string[]
+			id: TaskId
 		) => Effect.Effect<LinearIssues, LinearReadFailed | DbError>
 		/** Stores the issue as Linear reads it now, so the pin keeps reading and opening without a connection. */
 		readonly pin: (
@@ -67,20 +70,14 @@ export class LinearService extends Context.Service<
 		) => Effect.Effect<Task, TaskNotFound | DbError>
 		/** Fails, keeping the connection, when Linear did not confirm a revocation. */
 		readonly disconnect: (
-			ownerId: UserId
+			ownerId: UserId,
+			connectionId: string
 		) => Effect.Effect<
 			void,
 			LinearNotConfigured | LinearStillConnected | DbError
 		>
 	}
 >()('soonlane/LinearService') {}
-
-/** A Linear read's answer, or why there was no connection to read with. */
-type Connected<T> =
-	| { state: 'notConfigured' }
-	| { state: 'notConnected' }
-	| { state: 'lapsed' }
-	| ({ state: 'connected' } & T)
 
 /** Linear's access tokens live 24 hours; refreshing this early leaves room for the request that needs one. */
 const REFRESH_MARGIN_MS = 5 * 60 * 1000
@@ -94,7 +91,7 @@ export const LinearServiceLive = Layer.effect(
 		const linearApi = yield* LinearApi
 		const auth = yield* Auth
 		const pins = yield* LinearPinRepository
-		// Linear rotates the refresh token on every use, so a refresh racing another, or a Disconnect revoking the pair mid-refresh, would lose the connection or leave a grant behind; one permit per process covers both at a refresh per user a day.
+		// Linear rotates the refresh token on every use, so a refresh racing another, or a Disconnect revoking the pair mid-refresh, would lose the connection or leave a grant behind; one permit per process covers both at a refresh per connection a day.
 		const linearPermit = yield* Semaphore.make(1)
 
 		const readToken = (stored: string) =>
@@ -115,20 +112,21 @@ export const LinearServiceLive = Layer.effect(
 				: undefined
 		})
 
-		/** Under the permit, held until Better Auth's refresh settles, so the next refresh or Disconnect reads the pair it wrote; the row is read again first, since one queued ahead may have refreshed it. */
+		/** Under the permit, held until Better Auth's refresh settles, so the next refresh or Disconnect reads the pair it wrote; the row is read again first, since one queued ahead may have refreshed or removed it. */
 		const refresh = Effect.fn('LinearService.refresh')(function* (
-			ownerId: UserId
+			stale: LinearAccount
 		) {
-			const [linked] = yield* repository.list(ownerId)
+			const linked = yield* repository.find(stale)
 
-			if (!linked) return undefined
+			if (!linked) return yield* new LinearConnectionLapsed()
 
 			const stored = yield* freshToken(linked)
 
 			if (stored) return yield* readToken(stored)
 
 			return yield* Effect.tryPromise({
-				try: async () => await auth.refreshStoredToken(ownerId, linked.id),
+				try: async () =>
+					await auth.refreshStoredToken(linked.ownerId, linked.id),
 				catch: error => (error instanceof Error ? error.message : typeof error),
 			}).pipe(
 				Effect.tapError(code =>
@@ -138,18 +136,14 @@ export const LinearServiceLive = Layer.effect(
 			)
 		}, Semaphore.withPermit(linearPermit))
 
-		/** A live access token for the owner's newest row, `undefined` without one; a fresh token needs no permit, and a caller waits for a refresh at most the timeout, reading lapsed until a later call. */
+		/** A live access token for the connection; a fresh token needs no permit, and a caller waits for a refresh at most the timeout, reading lapsed until a later call. */
 		const readAccessToken = Effect.fn('LinearService.readAccessToken')(
-			function* (ownerId: UserId) {
-				const [linked] = yield* repository.list(ownerId)
-
-				if (!linked) return undefined
-
+			function* (linked: LinearAccount) {
 				const stored = yield* freshToken(linked)
 
 				if (stored) return yield* readToken(stored)
 
-				const refreshing = yield* Effect.forkDetach(refresh(ownerId))
+				const refreshing = yield* Effect.forkDetach(refresh(linked))
 
 				return yield* Fiber.join(refreshing).pipe(
 					Effect.timeoutOrElse({
@@ -163,90 +157,165 @@ export const LinearServiceLive = Layer.effect(
 			}
 		)
 
-		/** Runs a read with the owner's access token, or answers why there is none to read with. */
-		const readConnected = <T extends object>(
+		const readThrough = <T>(
+			linked: LinearAccount,
+			read: (accessToken: string) => LinearRead<T>
+		): Effect.Effect<ConnectionRead<T>, LinearReadFailed | DbError> =>
+			readAccessToken(linked).pipe(
+				Effect.flatMap(read),
+				Effect.map(answer => ({ state: 'connected' as const, linked, answer })),
+				Effect.catchTag('LinearConnectionLapsed', () =>
+					Effect.succeed({ state: 'lapsed' as const, linked })
+				)
+			)
+
+		/** Runs a read through each of the owner's connections at once; one that Linear fails fails them all, as a Linear outage would. */
+		const readEach = <T>(
 			ownerId: UserId,
-			read: (
-				accessToken: string
-			) => Effect.Effect<T, LinearReadFailed | LinearConnectionLapsed>
-		): Effect.Effect<Connected<T>, LinearReadFailed | DbError> =>
+			read: (accessToken: string) => LinearRead<T>
+		): Effect.Effect<ConnectionReads<T>, LinearReadFailed | DbError> =>
 			Effect.gen(function* () {
 				if (!linear) return { state: 'notConfigured' } as const
 
-				const accessToken = yield* readAccessToken(ownerId)
+				const accounts = yield* repository.list(ownerId)
 
-				if (accessToken === undefined) return { state: 'notConnected' } as const
+				if (accounts.length === 0) return { state: 'notConnected' } as const
 
-				return { state: 'connected' as const, ...(yield* read(accessToken)) }
-			}).pipe(
-				Effect.catchTag('LinearConnectionLapsed', () =>
-					Effect.succeed({ state: 'lapsed' } as const)
+				const reads = yield* Effect.forEach(
+					accounts,
+					linked => readThrough(linked, read),
+					{ concurrency: 'unbounded' }
 				)
+
+				return { state: 'read' as const, reads }
+			})
+
+		/** Keeps each name it reads, so a connection that lapses later still shows one. */
+		const status = Effect.fn('LinearService.status')(function* (
+			ownerId: UserId
+		) {
+			const read = yield* readEach(ownerId, linearApi.readWorkspaceName)
+
+			if (read.state !== 'read') return read
+
+			yield* Effect.forEach(
+				read.reads
+					.filter(isConnected)
+					.filter(({ linked, answer }) => linked.workspace !== answer),
+				({ linked, answer }) =>
+					repository.rename({ ...linked, workspace: answer }),
+				{ discard: true }
 			)
 
-		const status = Effect.fn('LinearService.status')((ownerId: UserId) =>
-			readConnected(ownerId, accessToken =>
-				linearApi
-					.readWorkspaceName(accessToken)
-					.pipe(Effect.map(workspace => ({ workspace })))
-			)
-		)
-
-		/** The issues a picker query names; a link to anything but an issue never reaches Linear. */
-		const findMatching = (accessToken: string, query: LinearIssueQuery) => {
-			switch (query.match) {
-				case 'assigned':
-					return linearApi.listAssignedIssues(accessToken)
-				case 'search':
-					return linearApi.searchIssues(accessToken, query.term)
-				case 'link':
-					return linearApi
-						.findIssue(accessToken, query.identifier)
-						.pipe(Effect.map(issue => (issue ? [issue] : [])))
-				default:
-					return Effect.succeed([])
+			return {
+				state: 'connected' as const,
+				connections: read.reads.map(connection => ({
+					id: connection.linked.id,
+					workspace: isConnected(connection)
+						? connection.answer
+						: connection.linked.workspace,
+					state: connection.state,
+				})),
 			}
-		}
-
-		const searchIssues = Effect.fn('LinearService.searchIssues')((
-			ownerId: UserId,
-			query: string
-		) => {
-			const parsed = parseLinearIssueQuery(query)
-
-			return readConnected(ownerId, accessToken =>
-				findMatching(accessToken, parsed).pipe(
-					Effect.map(issues => ({ match: parsed.match, issues }))
-				)
-			)
 		})
 
-		const listIssues = Effect.fn('LinearService.listIssues')(
-			(ownerId: UserId, ids: readonly string[]) =>
-				readConnected(ownerId, accessToken =>
-					linearApi
-						.listIssues(accessToken, ids)
-						.pipe(Effect.map(issues => ({ issues })))
-				)
-		)
+		const searchIssues = Effect.fn('LinearService.searchIssues')(function* (
+			ownerId: UserId,
+			query: string
+		) {
+			const parsed = parseLinearIssueQuery(query)
+			const read = yield* readEach(ownerId, accessToken =>
+				findMatching(linearApi, accessToken, parsed)
+			)
 
+			if (read.state !== 'read') return read
+
+			const [first] = read.reads
+			const connected = read.reads.filter(isConnected)
+			const named = read.reads.length > 1
+
+			if (first && connected.length === 0)
+				return { state: 'lapsed' as const, connectionId: first.linked.id }
+
+			return {
+				state: 'connected' as const,
+				match: parsed.match,
+				issues: connected.flatMap(({ linked, answer }) =>
+					answer.map(issue => ({
+						...issue,
+						workspace: named ? linked.workspace : null,
+					}))
+				),
+			}
+		})
+
+		/** Reads each connection's pins on the task in one request; a pin whose connection is gone, or lapsed, is named to reconnect. */
+		const listIssues = Effect.fn('LinearService.listIssues')(function* (
+			ownerId: UserId,
+			id: TaskId
+		) {
+			const pinned = yield* pins.list({ ownerId, id })
+
+			if (!linear || pinned.length === 0) return { issues: [], reconnect: [] }
+
+			const accounts = yield* repository.list(ownerId)
+			const pinnedThrough = (linked: LinearAccount) =>
+				pinned
+					.filter(pin => pin.linearAccountId === linked.linearAccountId)
+					.map(({ issueId }) => issueId)
+			const reads = yield* Effect.forEach(
+				accounts.filter(linked => pinnedThrough(linked).length > 0),
+				linked =>
+					readThrough(linked, accessToken =>
+						linearApi.listIssues(accessToken, pinnedThrough(linked))
+					),
+				{ concurrency: 'unbounded' }
+			)
+			const lapsed = reads
+				.filter(read => !isConnected(read))
+				.flatMap(({ linked }) =>
+					pinnedThrough(linked).map(issueId => ({
+						issueId,
+						connectionId: linked.id,
+					}))
+				)
+			const linkedIds = new Set(accounts.map(linked => linked.linearAccountId))
+			const gone = pinned
+				.filter(
+					pin =>
+						pin.linearAccountId !== null && !linkedIds.has(pin.linearAccountId)
+				)
+				.map(({ issueId }) => ({ issueId, connectionId: null }))
+
+			return {
+				issues: reads.filter(isConnected).flatMap(({ answer }) => answer),
+				reconnect: [...lapsed, ...gone],
+			}
+		})
+
+		/** An identifier may name issues in several workspaces; the first connection in link order that has it wins. */
 		const pin = Effect.fn('LinearService.pin')(function* (
 			ownerId: UserId,
 			id: TaskId,
 			issueId: string
 		) {
-			const read = yield* readConnected(ownerId, accessToken =>
-				linearApi
-					.findIssue(accessToken, issueId)
-					.pipe(Effect.map(issue => ({ issue })))
+			const read = yield* readEach(ownerId, accessToken =>
+				linearApi.findIssue(accessToken, issueId)
 			)
+			const connected =
+				read.state === 'read' ? read.reads.filter(isConnected) : []
+			const found = connected.find(({ answer }) => answer !== undefined)
 
-			if (read.state !== 'connected') return yield* new LinearNotConnected()
-			if (!read.issue) return yield* new LinearIssueNotFound()
+			if (connected.length === 0) return yield* new LinearNotConnected()
+			if (!found?.answer) return yield* new LinearIssueNotFound()
 
-			const { state: _state, ...pinned } = read.issue
+			const { state: _state, ...pinned } = found.answer
 			const task = yield* requireTask(
-				yield* pins.pin({ ownerId, id, pin: pinned })
+				yield* pins.pin({
+					ownerId,
+					id,
+					pin: { ...pinned, linearAccountId: found.linked.linearAccountId },
+				})
 			)
 
 			if (
@@ -269,42 +338,34 @@ export const LinearServiceLive = Layer.effect(
 
 		/** Uninterruptible once it holds the permit, so a dropped request cannot free it while revocations still run and a refresh writes a new pair behind them. */
 		const disconnect = Effect.fn('LinearService.disconnect')(
-			function* (ownerId: UserId) {
+			function* (ownerId: UserId, connectionId: string) {
 				if (!linear) return yield* new LinearNotConfigured()
 
-				const accounts = yield* repository.list(ownerId)
-				const closed = yield* Effect.forEach(
-					accounts,
-					linked =>
-						Effect.forEach(
-							[
-								[linked.accessToken, 'access_token'],
-								[linked.refreshToken, 'refresh_token'],
-							] as const,
-							([stored, kind]) =>
-								stored === null
-									? Effect.succeed(true)
-									: readToken(stored).pipe(
-											Effect.flatMap(token => linearApi.revoke(token, kind)),
-											// Nobody can revoke a token this server can no longer decrypt, so it must not keep the row.
-											Effect.catchTag('LinearConnectionLapsed', () =>
-												Effect.succeed(true)
-											)
-										),
-							{ concurrency: 'unbounded' }
-						).pipe(
-							Effect.flatMap(revoked =>
-								revoked.every(Boolean)
-									? repository.delete(linked).pipe(Effect.as(true))
-									: Effect.succeed(false)
-							)
-						),
+				const linked = yield* repository.find({ id: connectionId, ownerId })
+
+				if (!linked) return yield* Effect.void
+
+				const revoked = yield* Effect.forEach(
+					[
+						[linked.accessToken, 'access_token'],
+						[linked.refreshToken, 'refresh_token'],
+					] as const,
+					([stored, kind]) =>
+						stored === null
+							? Effect.succeed(true)
+							: readToken(stored).pipe(
+									Effect.flatMap(token => linearApi.revoke(token, kind)),
+									// Nobody can revoke a token this server can no longer decrypt, so it must not keep the row.
+									Effect.catchTag('LinearConnectionLapsed', () =>
+										Effect.succeed(true)
+									)
+								),
 					{ concurrency: 'unbounded' }
 				)
 
-				return yield* closed.every(Boolean)
-					? Effect.void
-					: Effect.fail(new LinearStillConnected())
+				if (!revoked.every(Boolean)) return yield* new LinearStillConnected()
+
+				return yield* repository.delete(linked).pipe(Effect.asVoid)
 			},
 			Effect.uninterruptible,
 			Semaphore.withPermit(linearPermit)

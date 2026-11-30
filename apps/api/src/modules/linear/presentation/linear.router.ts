@@ -10,10 +10,11 @@ export const linearRouter = {
 	}),
 	disconnect: os.linear.disconnect.use(requireUser).effect(function* ({
 		context,
+		input,
 	}) {
 		const linearService = yield* LinearService
 
-		yield* linearService.disconnect(context.user.id)
+		yield* linearService.disconnect(context.user.id, input.id)
 	}),
 	searchIssues: os.linear.searchIssues.use(requireUser).effect(function* ({
 		context,
@@ -29,7 +30,7 @@ export const linearRouter = {
 	}) {
 		const linearService = yield* LinearService
 
-		return yield* linearService.listIssues(context.user.id, input.ids)
+		return yield* linearService.listIssues(context.user.id, input.id)
 	}),
 	pin: os.linear.pin.use(requireUser).effect(function* ({ context, input }) {
 		const linearService = yield* LinearService

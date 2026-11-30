@@ -10,7 +10,7 @@ interface PinOutput {
 	task: Task
 }
 
-/** Pin and unpin a task's Linear issues; each answer is the task, written into the open lists and its `tasks.get` entry at once. */
+/** Pin and unpin a task's Linear issues; each answer is the task, written into the open lists and its `tasks.get` entry at once, and its pins' live status is read again. */
 export function useLinearPinMutations() {
 	const queryClient = useQueryClient()
 	const callbacks = {
@@ -23,6 +23,11 @@ export function useLinearPinMutations() {
 				orpcQuery.tasks.get.queryKey({ input: { id: task.id } }),
 				{ task }
 			)
+			void queryClient.invalidateQueries({
+				queryKey: orpcQuery.linear.listIssues.queryKey({
+					input: { id: task.id },
+				}),
+			})
 		},
 		onSettled: async () => await refreshTaskLists(queryClient),
 	}

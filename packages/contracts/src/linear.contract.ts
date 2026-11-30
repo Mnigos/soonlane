@@ -6,40 +6,68 @@ import { linearIssueSchema } from './linear-issue.schemas'
 import { taskSchema } from './task.schemas'
 import { taskErrors } from './tasks.contract'
 
-/** The answers a Linear read gives without a usable connection; `notConfigured`: this server has no Linear app. */
+/** The answers a Linear read gives without a connection; `notConfigured`: this server has no Linear app. */
 const unconnectedSchemas = [
 	z.object({ state: z.literal('notConfigured') }),
 	z.object({ state: z.literal('notConnected') }),
-	z.object({ state: z.literal('lapsed') }),
 ] as const
 
-/** `lapsed`: Linear no longer accepts the stored grant, such as a refresh token unused for 30 days. */
-export const linearStatusSchema = z.discriminatedUnion('state', [
-	...unconnectedSchemas,
-	z.object({ state: z.literal('connected'), workspace: z.string() }),
-])
-export type LinearStatus = z.infer<typeof linearStatusSchema>
+/**
+ * One Linear workspace the user connected; `id` names the connection to Disconnect or Reconnect. `workspace` is its name as last read, `null` before
+ * the first read; `lapsed`: Linear no longer accepts the stored grant, such as a refresh token unused for 30 days.
+ */
+export const linearConnectionSchema = z.object({
+	id: z.uuid(),
+	workspace: z.string().nullable(),
+	state: z.enum(['connected', 'lapsed']),
+})
+export type LinearConnection = z.infer<typeof linearConnectionSchema>
 
-/** `match` says what the query was: empty (`assigned`), text (`search`), an issue's identifier or link (`link`), or a link to anything else (`otherLink`, never sent to Linear). */
-export const linearIssueSearchSchema = z.discriminatedUnion('state', [
+/** `connected` lists every connection in the order they were linked, lapsed ones too. */
+export const linearStatusSchema = z.discriminatedUnion('state', [
 	...unconnectedSchemas,
 	z.object({
 		state: z.literal('connected'),
+		connections: z.array(linearConnectionSchema).min(1),
+	}),
+])
+export type LinearStatus = z.infer<typeof linearStatusSchema>
+
+/** A picker result with its workspace's name, `null` while the user has one connection or before its name was read. */
+export const linearFoundIssueSchema = linearIssueSchema.extend({
+	workspace: z.string().nullable(),
+})
+export type LinearFoundIssue = z.infer<typeof linearFoundIssueSchema>
+
+/**
+ * Results from every connection Linear accepts, in link order; `lapsed` once every connection has, with the first one's `connectionId` to reconnect.
+ * `match` says what the query was: empty (`assigned`), text (`search`), an issue's identifier or link (`link`), or a link to anything else (`otherLink`, never sent to Linear).
+ */
+export const linearIssueSearchSchema = z.discriminatedUnion('state', [
+	...unconnectedSchemas,
+	z.object({ state: z.literal('lapsed'), connectionId: z.uuid() }),
+	z.object({
+		state: z.literal('connected'),
 		match: z.enum(['assigned', 'search', 'link', 'otherLink']),
-		issues: z.array(linearIssueSchema),
+		issues: z.array(linearFoundIssueSchema),
 	}),
 ])
 export type LinearIssueSearch = z.infer<typeof linearIssueSearchSchema>
 
-/** Leaves out an issue Linear no longer shows the user. */
-export const linearIssuesSchema = z.discriminatedUnion('state', [
-	...unconnectedSchemas,
-	z.object({
-		state: z.literal('connected'),
-		issues: z.array(linearIssueSchema),
-	}),
-])
+/**
+ * A task's pins as Linear reads them now, each through the connection it was pinned through; leaves out an issue Linear no longer shows the user.
+ * `reconnect` names the pins whose connection lapsed (its `connectionId`) or is gone (`null`); a pin that predates connections per pin is in neither.
+ */
+export const linearIssuesSchema = z.object({
+	issues: z.array(linearIssueSchema),
+	reconnect: z.array(
+		z.object({ issueId: z.string(), connectionId: z.uuid().nullable() })
+	),
+})
 export type LinearIssues = z.infer<typeof linearIssuesSchema>
+
+export const linearConnectionInputSchema = z.object({ id: z.uuid() })
+export type LinearConnectionInput = z.infer<typeof linearConnectionInputSchema>
 
 export const linearPinInputSchema = z.object({
 	id: taskIdSchema,
@@ -53,9 +81,9 @@ const linearReadErrors = {
 }
 
 export const linearContract = {
-	/** Reads the workspace's name from Linear, refreshing the access token first when it is about to expire. */
+	/** Reads each connection's workspace name from Linear, refreshing an access token first when it is about to expire. */
 	status: oc.errors(linearReadErrors).output(linearStatusSchema),
-	/** Revokes the grant at Linear and removes the connection; without one it does nothing. Fails, keeping the connection, while Linear has not confirmed the revocation. */
+	/** Revokes one connection's grant at Linear and removes it, leaving the others; without it it does nothing. Fails, keeping the connection, while Linear has not confirmed the revocation. */
 	disconnect: oc
 		.errors({
 			...authErrors,
@@ -64,22 +92,19 @@ export const linearContract = {
 				message: 'The Linear connection could not be closed.',
 			},
 		})
+		.input(linearConnectionInputSchema)
 		.output(z.void()),
-	/** The picker's list: the user's open issues assigned to them for an empty query, the issue an identifier or link names, or Linear's search. */
+	/** The picker's list, from every connected workspace: the user's open issues assigned to them for an empty query, the issue an identifier or link names, or Linear's search. */
 	searchIssues: oc
 		.errors(linearReadErrors)
 		.input(z.object({ query: z.string().trim().max(500) }))
 		.output(linearIssueSearchSchema),
-	/** The current title and status of a task's pins, in one Linear request. */
+	/** The current title and status of a task's pins, in one Linear request per connection that holds some; a task the user lacks has none. */
 	listIssues: oc
 		.errors(linearReadErrors)
-		.input(
-			z.object({
-				ids: z.array(z.string().min(1)).min(1).max(LINEAR_PINS_PER_TASK_MAX),
-			})
-		)
+		.input(z.object({ id: taskIdSchema }))
 		.output(linearIssuesSchema),
-	/** Reads the issue from Linear and pins it as it reads now; pinning it again refreshes the stored title. `NOT_FOUND` is the task's, or an issue Linear does not show the user. */
+	/** Reads the issue, by id or identifier, in the first connected workspace that has it and pins it as it reads now; pinning it again refreshes the stored title. `NOT_FOUND` is the task's, or an issue no connected workspace shows the user. */
 	pin: oc
 		.errors({
 			...taskErrors,

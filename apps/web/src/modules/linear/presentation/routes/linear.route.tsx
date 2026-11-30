@@ -6,9 +6,10 @@ import { runLinearLink } from '../helpers/linear-link.helper'
 const linearSearchSchema = z.object({
 	error: z.string().optional().catch(undefined),
 	returned: z.boolean().optional().catch(undefined),
+	reconnect: z.string().optional().catch(undefined),
 })
 
-/** Where the user menu, also the desktop app's through the system browser, starts linking Linear and where Linear returns; browser-only, since the link needs the page's cookies, and it shows nothing of its own. */
+/** Where the user menu, also the desktop app's through the system browser, links a Linear workspace or reconnects one and where Linear returns; browser-only, since the link needs the page's cookies, and it shows nothing of its own. */
 export const Route = createFileRoute('/_session/_shell/linear')({
 	ssr: false,
 	validateSearch: linearSearchSchema,

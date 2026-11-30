@@ -6,7 +6,10 @@ import type {
 	LinearReadFailed,
 } from '../domain/linear.errors'
 
-type LinearRead<T> = Effect.Effect<T, LinearReadFailed | LinearConnectionLapsed>
+export type LinearRead<T> = Effect.Effect<
+	T,
+	LinearReadFailed | LinearConnectionLapsed
+>
 
 /** Linear's API on behalf of one connection; a read is lapsed when Linear refuses the token, and failures carry no token, URL or response body. */
 export class LinearApi extends Context.Service<

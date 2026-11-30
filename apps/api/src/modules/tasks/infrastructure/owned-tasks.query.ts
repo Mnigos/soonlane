@@ -40,6 +40,11 @@ import { toProject } from '@/modules/projects/infrastructure/project.mapper'
 import type { Database } from '@/platform/db/db.layer'
 import { toTask } from './task.mapper'
 
+/** A pin with the `account_id` of the Linear connection it is pinned through. */
+export interface ConnectedLinearPin extends LinearPin {
+	linearAccountId: string
+}
+
 /** The pool handle or a transaction: everything `ownedTasks` runs on. */
 export type Queries = Pick<
 	Database,
@@ -260,7 +265,7 @@ export function ownedTasks(database: Queries, ownerId: UserId) {
 		 * lock, the one every tree write takes, serialises pins on a task, so two at once cannot pass the limit. Writes
 		 * nothing for a task the owner lacks.
 		 */
-		pinLinearIssue: async (id: TaskId, pin: LinearPin) => {
+		pinLinearIssue: async (id: TaskId, pin: ConnectedLinearPin) => {
 			const locked = await lockPaths([id])
 
 			if (!locked.some(row => row.id === id)) return
@@ -281,9 +286,24 @@ export function ownedTasks(database: Queries, ownerId: UserId) {
 				.values({ taskId: id, ...pin })
 				.onConflictDoUpdate({
 					target: [linearPin.taskId, linearPin.issueId],
-					set: { identifier: pin.identifier, title: pin.title, url: pin.url },
+					set: {
+						identifier: pin.identifier,
+						title: pin.title,
+						url: pin.url,
+						linearAccountId: pin.linearAccountId,
+					},
 				})
 		},
+		/** The task's pins with the connection each was pinned through; none for a task that does not belong to the owner. */
+		listLinearPins: async (id: TaskId) =>
+			await database
+				.select({
+					issueId: linearPin.issueId,
+					linearAccountId: linearPin.linearAccountId,
+				})
+				.from(linearPin)
+				.innerJoin(task, eq(task.id, linearPin.taskId))
+				.where(and(owned, eq(task.id, id))),
 		/** Deletes nothing for a task that does not belong to the owner. */
 		unpinLinearIssue: async (id: TaskId, issueId: string) => {
 			await database.delete(linearPin).where(

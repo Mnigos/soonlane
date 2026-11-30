@@ -1,14 +1,23 @@
-import type { LinearPin, Task } from '@soonlane/contracts'
+import type { Task } from '@soonlane/contracts'
 import type { TaskId, UserId } from '@soonlane/domain'
 import { Context, Effect, Layer } from 'effect'
-import { ownedTasks } from '@/modules/tasks/infrastructure/owned-tasks.query'
+import {
+	type ConnectedLinearPin,
+	ownedTasks,
+} from '@/modules/tasks/infrastructure/owned-tasks.query'
 import type { DbError } from '@/platform/db/db.errors'
 import { Db } from '@/platform/db/db.layer'
 
 export interface PinnedIssue {
 	ownerId: UserId
 	id: TaskId
-	pin: LinearPin
+	pin: ConnectedLinearPin
+}
+
+/** A pin's issue and the `account_id` of the connection it was pinned through, `null` for one that predates connections per pin. */
+export interface PinConnection {
+	issueId: string
+	linearAccountId: string | null
 }
 
 export interface UnpinnedIssue {
@@ -28,6 +37,9 @@ export class LinearPinRepository extends Context.Service<
 		readonly unpin: (
 			unpinned: UnpinnedIssue
 		) => Effect.Effect<Task | undefined, DbError>
+		readonly list: (
+			pinned: Pick<PinnedIssue, 'ownerId' | 'id'>
+		) => Effect.Effect<PinConnection[], DbError>
 	}
 >()('soonlane/LinearPinRepository') {}
 
@@ -53,6 +65,12 @@ export const LinearPinRepositoryLive = Layer.effect(
 
 					return await tasks.find(id)
 				}),
+			list: ({ ownerId, id }) =>
+				db.run(
+					'LinearPinRepository.list',
+					async database =>
+						await ownedTasks(database, ownerId).listLinearPins(id)
+				),
 		})
 	})
 )
