@@ -6,7 +6,7 @@ SET "linear_account_id" = (
 	JOIN "task" ON "task"."owner_id" = "account"."user_id"
 	WHERE "task"."id" = "linear_pin"."task_id"
 		AND "account"."provider_id" = 'linear'
-	ORDER BY "account"."created_at" DESC
+	ORDER BY "account"."created_at" DESC, "account"."id" DESC
 	LIMIT 1
 )
 WHERE "linear_account_id" IS NULL;
