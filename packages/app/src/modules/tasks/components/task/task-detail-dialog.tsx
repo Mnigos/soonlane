@@ -125,12 +125,19 @@ export function TaskDetailDialog({
 
 						<div className="flex min-w-0 flex-1 flex-col gap-3">
 							{editedText ? (
-								<TaskTextEditor
-									focusField={editedText}
-									onClose={() => setEditedText(undefined)}
-									task={task}
-									today={today}
-								/>
+								<>
+									{/* Keeps the complete button's name while the title is a field. */}
+									<span hidden id={titleId}>
+										{task.title}
+									</span>
+
+									<TaskTextEditor
+										focusField={editedText}
+										onClose={() => setEditedText(undefined)}
+										task={task}
+										today={today}
+									/>
+								</>
 							) : (
 								<>
 									<h2 className="ph-mask text-lg leading-7 font-semibold break-words">

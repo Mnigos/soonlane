@@ -43,6 +43,8 @@ export function TaskTextEditor({
 	focusField,
 	onClose,
 }: Readonly<TaskTextEditorProps>) {
+	// oxlint-disable-next-line react/hook-use-state -- the task as the editor opened on, never set, so a refetch while it is open is not an edit
+	const [openedTask] = useState(task)
 	const [title, setTitle] = useState(task.title)
 	const [description, setDescription] = useState(task.description ?? '')
 	const { updateTask } = useUpdateTask(today)
@@ -52,7 +54,7 @@ export function TaskTextEditor({
 		event.preventDefault()
 		if (!canSave) return
 
-		const edit = getTextEdit(task, today, { title, description })
+		const edit = getTextEdit(openedTask, today, { title, description })
 
 		if (edit) updateTask(edit)
 		onClose()
