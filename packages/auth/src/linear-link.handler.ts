@@ -18,6 +18,7 @@ import {
 	LINEAR_TOKEN_URL,
 } from './linear.constants'
 import type { OAuthClientOptions, OAuthTokenKind } from './oauth-client.types'
+import { markRefreshRefused } from './oauth-token.helper'
 import { type LinkingUser, linkOnlyProvider } from './provider-link.handler'
 
 /** Applied as a signal, not `betterFetch`'s `timeout`, whose timer stops once the headers arrive and leaves the body unbounded. */
@@ -111,6 +112,9 @@ export async function revokeLinearToken(token: string, kind: OAuthTokenKind) {
 
 const tokenResponseSchema = z.looseObject({ access_token: z.string().min(1) })
 
+/** Linear answers a refresh token it no longer honours (revoked, expired or spent) with a client error; a server error or no answer is an outage. */
+const REFUSED_REFRESH_STATUSES = new Set([400, 401])
+
 /** Better Auth's own Linear refresh with a deadline: the default sends no signal, so a silent token endpoint would hold the API's refresh permit up to Bun's 5-minute idle timeout. */
 async function refreshLinearToken(
 	client: OAuthClientOptions,
@@ -130,6 +134,7 @@ async function refreshLinearToken(
 		signal: AbortSignal.timeout(LINEAR_TIMEOUT_MS),
 	})
 
+	if (error && REFUSED_REFRESH_STATUSES.has(error.status)) markRefreshRefused()
 	if (error) throw new Error(String(error.status))
 
 	return getOAuth2Tokens(data)
