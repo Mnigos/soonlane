@@ -28,7 +28,7 @@ export type LinkLimit = { stillConnected: string } | { perAccount: true }
 /** The configured providers a signed-in user can only link, never sign in with, each with its limit. */
 export type LinkOnlyProviders = Readonly<Record<string, LinkLimit>>
 
-/** The OAuth states, one per callback, whose stored pair the update hook let a reconnect replace; that pair stays unrevoked even after a later reconnect replaced it in turn. */
+/** The OAuth states, one per callback, whose reconnect wrote its pair into the stored row; that pair stays unrevoked even after a later reconnect replaced it in turn. */
 const acceptedReconnects = new WeakSet<object>()
 
 /** What the web app sends; anything more could widen the scope or the authorize URL. */
@@ -105,9 +105,24 @@ function isLinkOnlyCallback(
 	return context?.path === '/callback/:id' && isLinkOnly(providerId, providers)
 }
 
+/** A link callback of a provider linked once per account, whose update of the owner's row is a reconnect; `undefined` for any other callback. */
+async function readReconnect(
+	providerId: unknown,
+	providers: LinkOnlyProviders
+) {
+	const state = await getOAuthState()
+	const limit = isLinkOnly(providerId, providers)
+		? providers[providerId]
+		: undefined
+
+	return state?.link && limit !== undefined && 'perAccount' in limit
+		? state
+		: undefined
+}
+
 /**
  * Backs `/link-social`'s check against two links racing, from one session or two: a callback adds no row the owner already has (per its `LinkLimit`), so the later link's tokens stay unstored and its after hook revokes them.
- * Better Auth updates a row only for its own owner. For a provider linked once per account, that update is a reconnect: the new pair replaces the stored one in the same row, and neither is revoked.
+ * Better Auth updates a row only for its own owner. For a provider linked once per account, that update is a reconnect: the new pair replaces the stored one in the same row, and neither is revoked once the write is confirmed; a write that hit no row leaves the new pair to the after hook's revoke.
  * For a provider linked once, it ends at the return address with `LINK_ERRORS.alreadyLinked`, since Better Auth would report the refused update as linked. The API's Linear refreshes still update the row.
  */
 export function linkOnlyAccountHooks(providers: LinkOnlyProviders) {
@@ -140,25 +155,27 @@ export function linkOnlyAccountHooks(providers: LinkOnlyProviders) {
 				context: GenericEndpointContext | null
 			) => {
 				if (!isLinkOnlyCallback(context, providerId, providers)) return true
+				// Better Auth 1.7.27 puts `providerId` in a link's update data (`link-account.mjs`); recheck that on an upgrade.
+				if (await readReconnect(providerId, providers)) return true
 
 				const state = await getOAuthState()
-				// Better Auth 1.7.27 puts `providerId` in a link's update data (`link-account.mjs`); recheck that on an upgrade.
-				const limit = isLinkOnly(providerId, providers)
-					? providers[providerId]
-					: undefined
-
-				if (state?.link && limit !== undefined && 'perAccount' in limit) {
-					acceptedReconnects.add(state)
-
-					return true
-				}
-
 				const back = URL.parse(state?.errorURL ?? '')
 
 				if (!back) return false
 
 				back.searchParams.set('error', LINK_ERRORS.alreadyLinked)
 				throw context.redirect(back.href)
+			},
+			after: async (
+				updated: Account | null,
+				context: GenericEndpointContext | null
+			) => {
+				if (!updated) return
+				if (!isLinkOnlyCallback(context, updated.providerId, providers)) return
+
+				const reconnect = await readReconnect(updated.providerId, providers)
+
+				if (reconnect) acceptedReconnects.add(reconnect)
 			},
 		},
 	}
