@@ -1,17 +1,23 @@
-/** Every Linear string the host apps show; `{workspace}` is the connected workspace's name, `{count}` a number, `{id}` an issue's identifier, `{ids}` a list of them. */
+/** Every Linear string the host apps show; `{workspace}` is a connected workspace's name, `{count}` a number, `{id}` an issue's identifier, `{ids}` a list of them. */
 export const LINEAR_COPY = {
 	menuItem: 'Linear',
 	menuStatusConnected: 'Connected',
+	menuStatusCount: '{count} workspaces',
 	menuConnect: 'Connect Linear',
 	submenuCaption: 'Connected to {workspace}',
 	submenuOpen: 'Open Linear',
 	submenuDisconnect: 'Disconnect',
+	workspaceDisconnect: 'Disconnect {workspace}',
+	connectAnother: 'Connect another workspace',
 	lapsedStatus: 'Reconnect',
 	toastConnected: 'Linear connected',
 	toastDisconnected: 'Linear disconnected',
+	toastWorkspaceConnected: '{workspace} connected',
+	toastWorkspaceDisconnected: '{workspace} disconnected',
 	errorConnect: 'Could not connect Linear. Try again.',
 	errorTaken:
 		'This Linear account is already connected to another Soonlane account.',
+	errorWorkspaceTaken: 'This Linear workspace is already connected.',
 	errorDisconnect: 'Could not disconnect Linear. Try again.',
 	errorCancelled: 'Linear was not connected.',
 	chipLabel: 'Linear',

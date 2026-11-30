@@ -1,7 +1,10 @@
+import type { LinearConnection } from '@soonlane/contracts'
 import { cn } from '@soonlane/ui/cn'
 import {
 	Menu,
 	MenuContent,
+	MenuGroup,
+	MenuGroupLabel,
 	MenuItem,
 	MenuLinkItem,
 	MenuSeparator,
@@ -9,9 +12,11 @@ import {
 } from '@soonlane/ui/components/menu'
 import { useQuery } from '@tanstack/react-query'
 import { ChevronRight, Link2 } from 'lucide-react'
+import { Fragment } from 'react'
 import { useHostApp } from '../../../hooks/use-host-app'
 import { orpcQuery } from '../../../rpc-query.client'
 import { LINEAR_COPY } from '../helpers/linear-copy.constants'
+import { toReconnectHref } from '../helpers/linear-reconnect.helper'
 import { useDisconnectLinearMutation } from '../hooks/use-disconnect-linear-mutation'
 
 const LINEAR_URL = 'https://linear.app'
@@ -23,7 +28,23 @@ interface LinearMenuItemProps {
 	className: string
 }
 
-/** The user menu's Linear row, hidden while the status loads or fails and on a server without a Linear app; connected, it opens a submenu beside it with Open Linear and Disconnect. */
+/** "Reconnect" while any connection lapsed, then the number of workspaces once there are several. */
+function readStatus(connections: readonly LinearConnection[]) {
+	if (connections.some(({ state }) => state === 'lapsed'))
+		return LINEAR_COPY.lapsedStatus
+	if (connections.length > 1)
+		return LINEAR_COPY.menuStatusCount.replace(
+			'{count}',
+			String(connections.length)
+		)
+
+	return LINEAR_COPY.menuStatusConnected
+}
+
+/**
+ * The user menu's Linear row, hidden while the status loads or fails and on a server without a Linear app. Connected, it opens a submenu beside it
+ * listing each workspace with its own Reconnect, when lapsed, and Disconnect, then Open Linear and Connect another workspace.
+ */
 export function LinearMenuItem({ className }: Readonly<LinearMenuItemProps>) {
 	const { linearConnectHref } = useHostApp()
 	const { data } = useQuery(orpcQuery.linear.status.queryOptions())
@@ -40,14 +61,8 @@ export function LinearMenuItem({ className }: Readonly<LinearMenuItemProps>) {
 			</a>
 		)
 
-	if (data.state === 'lapsed')
-		return (
-			<a className={className} href={linearConnectHref}>
-				{icon}
-				{LINEAR_COPY.menuItem}
-				<span className={STATUS_CLASS}>{LINEAR_COPY.lapsedStatus}</span>
-			</a>
-		)
+	const [only] = data.connections
+	const captioned = data.connections.length === 1 && only?.state === 'connected'
 
 	return (
 		<Menu>
@@ -56,7 +71,7 @@ export function LinearMenuItem({ className }: Readonly<LinearMenuItemProps>) {
 
 				{LINEAR_COPY.menuItem}
 
-				<span className={STATUS_CLASS}>{LINEAR_COPY.menuStatusConnected}</span>
+				<span className={STATUS_CLASS}>{readStatus(data.connections)}</span>
 
 				<ChevronRight aria-hidden className="size-4 text-muted-foreground" />
 			</MenuTrigger>
@@ -67,23 +82,61 @@ export function LinearMenuItem({ className }: Readonly<LinearMenuItemProps>) {
 				collisionAvoidance={SUBMENU_COLLISION_AVOIDANCE}
 				side="right"
 			>
-				<p className="ph-mask truncate px-2 pt-1 pb-1.5 text-caption text-muted-foreground">
-					{LINEAR_COPY.submenuCaption.replace('{workspace}', data.workspace)}
-				</p>
+				{data.connections.map(connection => {
+					const workspace = connection.workspace ?? LINEAR_COPY.menuItem
 
-				<MenuSeparator />
+					return (
+						<Fragment key={connection.id}>
+							<MenuGroup>
+								{captioned ? (
+									<p className="ph-mask truncate px-2 pt-1 pb-1.5 text-caption text-muted-foreground">
+										{LINEAR_COPY.submenuCaption.replace(
+											'{workspace}',
+											workspace
+										)}
+									</p>
+								) : (
+									<MenuGroupLabel className="ph-mask truncate">
+										{workspace}
+									</MenuGroupLabel>
+								)}
+
+								{connection.state === 'lapsed' && (
+									<MenuLinkItem
+										href={toReconnectHref(linearConnectHref, connection.id)}
+									>
+										{LINEAR_COPY.reconnect}
+									</MenuLinkItem>
+								)}
+
+								<MenuItem
+									className="text-danger"
+									disabled={disconnect.isPending}
+									onClick={() => disconnect.mutate({ id: connection.id })}
+								>
+									<span className="ph-mask truncate">
+										{connection.workspace
+											? LINEAR_COPY.workspaceDisconnect.replace(
+													'{workspace}',
+													connection.workspace
+												)
+											: LINEAR_COPY.submenuDisconnect}
+									</span>
+								</MenuItem>
+							</MenuGroup>
+
+							<MenuSeparator />
+						</Fragment>
+					)
+				})}
 
 				<MenuLinkItem href={LINEAR_URL} rel="noreferrer" target="_blank">
 					{LINEAR_COPY.submenuOpen}
 				</MenuLinkItem>
 
-				<MenuItem
-					className="text-danger"
-					disabled={disconnect.isPending}
-					onClick={() => disconnect.mutate()}
-				>
-					{LINEAR_COPY.submenuDisconnect}
-				</MenuItem>
+				<MenuLinkItem href={linearConnectHref}>
+					{LINEAR_COPY.connectAnother}
+				</MenuLinkItem>
 			</MenuContent>
 		</Menu>
 	)

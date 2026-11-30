@@ -7,6 +7,7 @@ import { useHostApp } from '../../../hooks/use-host-app'
 import { orpcQuery } from '../../../rpc-query.client'
 import { CHIP_ICON_STROKE } from '../../tasks/helpers/composer-chip.constants'
 import { LINEAR_COPY } from '../helpers/linear-copy.constants'
+import { toReconnectHref } from '../helpers/linear-reconnect.helper'
 import { useLinearPinMutations } from '../hooks/use-linear-pin-mutations'
 import { LinearStatusIcon } from './linear-status-icon'
 
@@ -16,33 +17,39 @@ interface LinearPinsProps {
 
 /**
  * The edit card's pinned issues: each chip opens the issue in Linear and has an × to unpin it. Status and title are read
- * live, in one request for all of them; without Linear the stored title shows with a grey ring, and a lapsed or missing
- * connection offers Reconnect.
+ * live, through each pin's own connection; without Linear the stored title shows with a grey ring, and a pin whose
+ * connection lapsed or is gone offers Reconnect.
  */
 export function LinearPins({ task }: Readonly<LinearPinsProps>) {
 	const { linearConnectHref } = useHostApp()
 	const { unpin } = useLinearPinMutations()
-	const ids = task.linearPins.map(({ issueId }) => issueId)
+	const hasPins = task.linearPins.length > 0
 	const { data, isError } = useQuery(
 		orpcQuery.linear.listIssues.queryOptions({
-			input: { ids },
-			enabled: ids.length > 0,
+			input: { id: task.id },
+			enabled: hasPins,
 		})
 	)
-	const isConnected = data?.state === 'connected'
 	const liveById = new Map<string, LinearIssue>(
-		isConnected ? data.issues.map(issue => [issue.issueId, issue]) : []
+		data?.issues.map(issue => [issue.issueId, issue])
 	)
-	const needsReconnect =
-		data?.state === 'lapsed' || data?.state === 'notConnected'
+	const reconnectById = new Map(
+		data?.reconnect.map(({ issueId, connectionId }) => [
+			issueId,
+			connectionId === null
+				? linearConnectHref
+				: toReconnectHref(linearConnectHref, connectionId),
+		])
+	)
 
-	if (ids.length === 0) return null
+	if (!hasPins) return null
 
 	return (
 		<>
 			<ul className="mt-2.5 mb-1 flex flex-wrap gap-1.5">
 				{task.linearPins.map(pin => {
 					const live = liveById.get(pin.issueId)
+					const reconnectHref = reconnectById.get(pin.issueId)
 					const icon = <LinearStatusIcon state={live?.state} />
 
 					return (
@@ -61,7 +68,7 @@ export function LinearPins({ task }: Readonly<LinearPinsProps>) {
 								) : (
 									<Tooltip
 										label={
-											needsReconnect
+											reconnectHref
 												? LINEAR_COPY.reconnectTooltip
 												: LINEAR_COPY.statusUnavailable
 										}
@@ -82,10 +89,10 @@ export function LinearPins({ task }: Readonly<LinearPinsProps>) {
 								</span>
 							</a>
 
-							{needsReconnect && (
+							{reconnectHref && (
 								<a
 									className="shrink-0 text-caption text-primary-text hover:underline focus-visible:underline"
-									href={linearConnectHref}
+									href={reconnectHref}
 								>
 									{LINEAR_COPY.reconnect}
 								</a>

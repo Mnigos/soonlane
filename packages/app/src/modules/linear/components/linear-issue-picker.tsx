@@ -9,7 +9,6 @@ import {
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { ExternalLink } from 'lucide-react'
 import { type Ref, useState } from 'react'
-import { useHostApp } from '../../../hooks/use-host-app'
 import { orpcQuery } from '../../../rpc-query.client'
 import { PickerCheckbox } from '../../tasks/components/composer/picker-options'
 import {
@@ -21,6 +20,7 @@ import {
 import { useDebouncedValue } from '../../tasks/hooks/use-debounced-value'
 import { LINEAR_COPY } from '../helpers/linear-copy.constants'
 import type { useLinearPinMutations } from '../hooks/use-linear-pin-mutations'
+import { LinearConnectPrompt } from './linear-connect-prompt'
 import { LinearStatusIcon } from './linear-status-icon'
 
 const LINEAR_URL = 'https://linear.app'
@@ -38,14 +38,13 @@ interface LinearIssuePickerProps {
 	inputRef: Ref<HTMLInputElement>
 }
 
-/** The Linear chip's popover: the user's assigned issues, or what the field searches or links, each ticked to pin it and unticked to unpin it at once. */
+/** The Linear chip's popover: the user's assigned issues, or what the field searches or links, from every connected workspace, each ticked to pin it and unticked to unpin it at once. */
 export function LinearIssuePicker({
 	task,
 	mutations,
 	inputRef,
 }: Readonly<LinearIssuePickerProps>) {
 	const [query, setQuery] = useState('')
-	const { linearConnectHref } = useHostApp()
 	const debouncedQuery = useDebouncedValue(query.trim(), SEARCH_DELAY_MS)
 	const { data, isError } = useQuery(
 		orpcQuery.linear.searchIssues.queryOptions({
@@ -63,24 +62,9 @@ export function LinearIssuePicker({
 
 	if (data && data.state !== 'connected')
 		return (
-			<div className="px-4 pt-4.5 pb-4">
-				<p className="text-label text-secondary-foreground">
-					{LINEAR_COPY.connectPrompt}
-				</p>
-
-				<p className="mt-1 text-caption text-faint-foreground">
-					{LINEAR_COPY.connectHint}
-				</p>
-
-				<a
-					className="mt-3.5 inline-flex h-8 items-center rounded-md bg-primary px-3 text-label font-medium text-primary-foreground transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-					href={linearConnectHref}
-				>
-					{data.state === 'lapsed'
-						? LINEAR_COPY.reconnect
-						: LINEAR_COPY.connectButton}
-				</a>
-			</div>
+			<LinearConnectPrompt
+				lapsedId={data.state === 'lapsed' ? data.connectionId : undefined}
+			/>
 		)
 
 	const issues = data?.issues ?? []
@@ -143,6 +127,10 @@ export function LinearIssuePicker({
 						</span>
 
 						<span className="ph-mask truncate">{issue.title}</span>
+
+						<span className="ph-mask max-w-24 shrink-0 truncate text-caption text-muted-foreground empty:hidden">
+							{issue.workspace}
+						</span>
 
 						<PickerCheckbox />
 					</ComboboxItem>
