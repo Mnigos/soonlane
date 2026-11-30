@@ -57,6 +57,8 @@ export const account = pgTable(
 		refreshTokenExpiresAt: timestamp('refresh_token_expires_at'),
 		scope: text('scope'),
 		password: text('password'),
+		/** Soonlane's own: the Linear workspace's name as the API last read it, so a lapsed connection still has a name; Better Auth never reads it. */
+		workspaceName: text('workspace_name'),
 		createdAt: timestamp('created_at').notNull().defaultNow(),
 		updatedAt: timestamp('updated_at').notNull().defaultNow(),
 	},
