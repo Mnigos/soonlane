@@ -1,10 +1,6 @@
 import { ORPCError } from '@orpc/client'
 import type { Task } from '@soonlane/contracts'
-import {
-	findTypedLinearIssues,
-	LINEAR_PINS_PER_TASK_MAX,
-	type TypedLinearIssue,
-} from '@soonlane/domain'
+import { findTypedLinearIssues, type TypedLinearIssue } from '@soonlane/domain'
 import { useQuery } from '@tanstack/react-query'
 import { getHostPorts } from '../../../host-ports.client'
 import { orpcQuery } from '../../../rpc-query.client'
@@ -20,8 +16,9 @@ const TOAST_ID = 'linear-typed-pins'
 /**
  * Linear issue identifiers typed in a task's title or description, read only while Linear is connected and only in a
  * field changed since the card opened, so an issue unpinned by hand stays unpinned until its field is edited.
- * `pinTypedIssues` pins them after the save, one at a time: an identifier that is no issue of the user's pins nothing,
- * past the pin limit the rest are skipped, and a lost connection stays silent.
+ * `pinTypedIssues` pins them after the save, one at a time: an identifier that is no issue of the user's pins nothing
+ * and uses no room, the first issue past the pin limit stops it with the limit toast (the server reads the issue before
+ * the limit), and a lost connection stays silent.
  */
 export function useTypedLinearIssues() {
 	const { data } = useQuery(orpcQuery.linear.status.queryOptions())
@@ -52,9 +49,8 @@ export function useTypedLinearIssues() {
 		const typed = [
 			...new Set(issues.map(({ identifier }) => identifier)),
 		].filter(identifier => !pinned.has(identifier))
-		const room = Math.max(LINEAR_PINS_PER_TASK_MAX - pinned.size, 0)
 
-		for (const issueId of typed.slice(0, room)) {
+		for (const issueId of typed) {
 			try {
 				await pin.mutateAsync({ id: task.id, issueId })
 			} catch (error) {
@@ -69,8 +65,6 @@ export function useTypedLinearIssues() {
 				return
 			}
 		}
-		if (typed.length > room)
-			showToast(LINEAR_COPY.limitReached, { id: TOAST_ID })
 	}
 
 	return { readIssues, pinTypedIssues }
