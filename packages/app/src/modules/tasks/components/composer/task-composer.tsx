@@ -38,7 +38,8 @@ interface TaskComposerProps {
 	today: CalendarDate
 	source: ComposerSource
 	onCancel: () => void
-	onCreated?: () => void
+	/** `pinning` settles once the Linear issues typed in the new task are pinned; absent when none were typed. */
+	onCreated?: (pinning?: Promise<void>) => void
 	/** Edits this task in place instead of adding a new one. */
 	task?: Task
 	/** Adds a subtask of this task, which takes the parent's project, so the card has no Project chip. */
@@ -209,14 +210,15 @@ export function TaskComposer({
 					setGoal(undefined)
 					setProject(defaultProject)
 					titleRef.current?.focus()
-					onCreated?.()
+					onCreated?.(typedIssues.length > 0 ? pinning : undefined)
 				},
 				onSettled: () => {
 					isSubmittingRef.current = false
 				},
 			}
 		)
-		void pinTypedIssues(created, typedIssues)
+		// onSuccess reads it, and runs only once the request answers, after this line.
+		const pinning = pinTypedIssues(created, typedIssues)
 	}
 
 	/** Every field and chip has it; a popover's own fields do not, so their Enter keeps applying the popover. */
