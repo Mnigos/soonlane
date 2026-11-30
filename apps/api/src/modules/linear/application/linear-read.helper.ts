@@ -68,7 +68,7 @@ export function readPinIds(pinned: PinConnection[], linked: LinearAccount) {
 
 /**
  * What a task's pin reads come to: the live issues, with their workspace's name once the owner has several connections; the pins to reconnect
- * (their connection lapsed or is gone, or the owner has none at all); and the pins kept without a connection that Linear found, with the connection
+ * (their connection lapsed or is gone, or the owner has none at all, or every connection lapsed, which names the first for pins kept without one); and the pins kept without a connection that Linear found, with the connection
  * that found them. A pin whose connection failed is in none and stays a stored link.
  */
 export function toPinStatus(
@@ -98,6 +98,14 @@ export function toPinStatus(
 				: !linkedIds.has(linearAccountId)
 		)
 		.map(({ issueId }) => ({ issueId, connectionId: null }))
+	const [firstRead] = reads
+	const unkeyedLapsed =
+		firstRead && reads.every(({ state }) => state === 'lapsed')
+			? [...unkeyed].map(issueId => ({
+					issueId,
+					connectionId: firstRead.linked.id,
+				}))
+			: []
 
 	return {
 		issues: connected.flatMap(({ linked, answer }) =>
@@ -106,7 +114,7 @@ export function toPinStatus(
 				workspace: named ? linked.workspace : null,
 			}))
 		),
-		reconnect: [...lapsed, ...gone],
+		reconnect: [...lapsed, ...unkeyedLapsed, ...gone],
 		found: connected.flatMap(({ linked, answer }) =>
 			answer
 				.filter(({ issueId }) => unkeyed.has(issueId))
