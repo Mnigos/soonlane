@@ -5,6 +5,7 @@ import {
 	type MouseEvent,
 	type RefObject,
 	type SyntheticEvent,
+	useCallback,
 	useRef,
 } from 'react'
 import { splitByRanges, type TextRange } from '../../helpers/text-range.helper'
@@ -186,6 +187,17 @@ export function HighlightedTextarea({
 	...props
 }: Readonly<HighlightedTextareaProps>) {
 	const layerRef = useRef<HTMLSpanElement>(null)
+	// A scrollbar that takes space narrows the text, so the tint wraps at the textarea's client width, not its own.
+	const followWidth = useCallback((textarea: HTMLTextAreaElement | null) => {
+		if (!textarea) return undefined
+
+		const observer = new ResizeObserver(() =>
+			layerRef.current?.style.setProperty('width', `${textarea.clientWidth}px`)
+		)
+		observer.observe(textarea)
+
+		return () => observer.disconnect()
+	}, [])
 
 	return (
 		<div className="relative flex flex-col">
@@ -206,6 +218,7 @@ export function HighlightedTextarea({
 					followScroll(layerRef.current, event)
 					onSelect?.(event)
 				}}
+				ref={followWidth}
 				value={value}
 			/>
 		</div>
