@@ -1,3 +1,4 @@
+import { OAUTH_REFRESH_REFUSED } from '@soonlane/auth'
 import type {
 	LinearIssues,
 	LinearIssueSearch,
@@ -114,7 +115,7 @@ export const LinearServiceLive = Layer.effect(
 				: undefined
 		})
 
-		/** Under the permit, held until Better Auth's refresh settles, so the next refresh or Disconnect reads the pair it wrote; the row is read again first, since one queued ahead may have refreshed or removed it. */
+		/** Lapsed only when Linear refused the refresh token or this server cannot decrypt it, which Better Auth would report like an outage; any other failure reads failed. Under the permit, held until Better Auth's refresh settles, so the next refresh or Disconnect reads the pair it wrote; the row is read again first, since one queued ahead may have refreshed or removed it. */
 		const refresh = Effect.fn('LinearService.refresh')(function* (
 			stale: LinearAccount
 		) {
@@ -125,6 +126,10 @@ export const LinearServiceLive = Layer.effect(
 			const stored = yield* freshToken(linked)
 
 			if (stored) return yield* readToken(stored)
+			if (linked.refreshToken === null)
+				return yield* new LinearConnectionLapsed()
+
+			yield* readToken(linked.refreshToken)
 
 			return yield* Effect.tryPromise({
 				try: async () =>
@@ -134,11 +139,15 @@ export const LinearServiceLive = Layer.effect(
 				Effect.tapError(code =>
 					Effect.logWarning('Linear refresh failed', code)
 				),
-				Effect.mapError(() => new LinearConnectionLapsed())
+				Effect.mapError(code =>
+					code === OAUTH_REFRESH_REFUSED
+						? new LinearConnectionLapsed()
+						: new LinearReadFailed()
+				)
 			)
 		}, Semaphore.withPermit(linearPermit))
 
-		/** A live access token for the connection; a fresh token needs no permit, and a caller waits for a refresh at most the timeout, reading lapsed until a later call. */
+		/** A live access token for the connection; a fresh token needs no permit, and a caller waits for a refresh at most the timeout, reading failed until a later call. */
 		const readAccessToken = Effect.fn('LinearService.readAccessToken')(
 			function* (linked: LinearAccount) {
 				const stored = yield* freshToken(linked)
@@ -152,7 +161,7 @@ export const LinearServiceLive = Layer.effect(
 						duration: REFRESH_TIMEOUT,
 						orElse: () =>
 							Effect.logWarning('Linear refresh still running').pipe(
-								Effect.andThen(Effect.fail(new LinearConnectionLapsed()))
+								Effect.andThen(Effect.fail(new LinearReadFailed()))
 							),
 					})
 				)
@@ -225,7 +234,7 @@ export const LinearServiceLive = Layer.effect(
 			}
 		})
 
-		/** Fails only when no connection answered and at least one could not be read; with none answering and some lapsed, it names the first to reconnect. */
+		/** Fails only when every connection failed; with every one lapsed, it names the first to reconnect, and otherwise lists the lapsed ones beside what the rest answered. */
 		const searchIssues = Effect.fn('LinearService.searchIssues')(function* (
 			ownerId: UserId,
 			query: string
@@ -239,12 +248,13 @@ export const LinearServiceLive = Layer.effect(
 
 			const connected = read.reads.filter(isConnected)
 			const lapsed = read.reads.filter(({ state }) => state === 'lapsed')
-			const failed = read.reads.some(({ state }) => state === 'failed')
+			const failed = read.reads.filter(({ state }) => state === 'failed')
 			const [firstLapsed] = lapsed
 			const named = read.reads.length > 1
 
-			if (connected.length === 0 && failed) return yield* new LinearReadFailed()
-			if (connected.length === 0 && firstLapsed)
+			if (connected.length === 0 && lapsed.length === 0)
+				return yield* new LinearReadFailed()
+			if (connected.length === 0 && failed.length === 0 && firstLapsed)
 				return {
 					state: 'lapsed' as const,
 					connectionId: firstLapsed.linked.id,
@@ -263,14 +273,11 @@ export const LinearServiceLive = Layer.effect(
 					id: linked.id,
 					workspace: linked.workspace,
 				})),
-				incomplete: failed,
+				incomplete: failed.length > 0,
 			}
 		})
 
-		/**
-		 * Reads each connection's pins on the task in one request, and pins kept without a connection through every connection, keeping the one that
-		 * finds them. A pin whose connection lapsed, or is gone, is named to reconnect; one whose connection failed stays a stored link.
-		 */
+		/** Reads each connection's pins on the task in one request, and pins kept without a connection through every one; `toPinStatus` sorts the answers. */
 		const listIssues = Effect.fn('LinearService.listIssues')(function* (
 			ownerId: UserId,
 			id: TaskId
