@@ -28,6 +28,9 @@ export type LinkLimit = { stillConnected: string } | { perAccount: true }
 /** The configured providers a signed-in user can only link, never sign in with, each with its limit. */
 export type LinkOnlyProviders = Readonly<Record<string, LinkLimit>>
 
+/** The OAuth states, one per callback, whose stored pair the update hook let a reconnect replace; that pair stays unrevoked even after a later reconnect replaced it in turn. */
+const acceptedReconnects = new WeakSet<object>()
+
 /** What the web app sends; anything more could widen the scope or the authorize URL. */
 const LINK_BODY_KEYS = new Set(['provider', 'callbackURL', 'errorCallbackURL'])
 
@@ -139,12 +142,16 @@ export function linkOnlyAccountHooks(providers: LinkOnlyProviders) {
 				if (!isLinkOnlyCallback(context, providerId, providers)) return true
 
 				const state = await getOAuthState()
+				// Better Auth 1.7.27 puts `providerId` in a link's update data (`link-account.mjs`); recheck that on an upgrade.
 				const limit = isLinkOnly(providerId, providers)
 					? providers[providerId]
 					: undefined
 
-				if (state?.link && limit !== undefined && 'perAccount' in limit)
+				if (state?.link && limit !== undefined && 'perAccount' in limit) {
+					acceptedReconnects.add(state)
+
 					return true
+				}
 
 				const back = URL.parse(state?.errorURL ?? '')
 
@@ -209,6 +216,8 @@ export function linkOnlyProvider(
 				if (!state || !issued?.accessToken) return
 
 				issuedTokens.delete(state)
+
+				if (acceptedReconnects.has(state)) return
 
 				const stored = state.link
 					? await isStored(
