@@ -13,13 +13,20 @@ import {
 import { decryptOAuthToken, type OAuth2Tokens } from 'better-auth/oauth2'
 import { isBearerRequest } from './account-deletion.handler'
 import type { OAuthTokenKind } from './oauth-client.types'
+import { LINK_ERRORS } from './provider-link.constants'
 
 export interface LinkingUser {
 	email: string
 }
 
-/** The configured providers a signed-in user can only link, never sign in with, each with the code `/link-social` refuses with while the user has a row of it. */
-export type LinkOnlyProviders = Readonly<Record<string, string>>
+/**
+ * How often a user may link a link-only provider: once, refused by `/link-social` with `stillConnected` while the user has a row of it (Todoist);
+ * or once per account of the provider (one per Linear workspace), which only the callback can tell apart.
+ */
+export type LinkLimit = { stillConnected: string } | { perAccount: true }
+
+/** The configured providers a signed-in user can only link, never sign in with, each with its limit. */
+export type LinkOnlyProviders = Readonly<Record<string, LinkLimit>>
 
 /** What the web app sends; anything more could widen the scope or the authorize URL. */
 const LINK_BODY_KEYS = new Set(['provider', 'callbackURL', 'errorCallbackURL'])
@@ -53,6 +60,11 @@ export async function refuseUnsafeLink(
 	)
 		throw refuseProvider('A link takes no other parameters.')
 
+	const limit = providers[provider]
+
+	// Which Linear workspace the user picks shows only in the callback, which refuses one already linked.
+	if (limit === undefined || 'perAccount' in limit) return
+
 	const { internalAdapter } = ctx.context
 	const signedIn = await getSessionFromCtx(ctx)
 	const linked = signedIn
@@ -62,9 +74,23 @@ export async function refuseUnsafeLink(
 	// A new link must not overwrite a row whose tokens are not revoked yet; the API closes the earlier connection first.
 	if (linked.some(({ providerId }) => providerId === provider))
 		throw new APIError('CONFLICT', {
-			code: providers[provider],
+			code: limit.stillConnected,
 			message: 'The earlier connection is still open.',
 		})
+}
+
+/** Whether `account` is the one `created` would link again: any row of a provider linked once, or the same account of one linked per account. */
+function isLinked(
+	account: Account,
+	created: Account,
+	providers: LinkOnlyProviders
+) {
+	const limit = providers[created.providerId]
+
+	if (limit === undefined || account.providerId !== created.providerId)
+		return false
+
+	return 'stillConnected' in limit || account.accountId === created.accountId
 }
 
 /** A link callback writing a row of a link-only provider. */
@@ -77,8 +103,8 @@ function isLinkOnlyCallback(
 }
 
 /**
- * Backs `/link-social`'s check against two links racing, from one session or two: a callback neither overwrites a link-only row nor adds a second one for the same owner, so the later link's tokens stay unstored and its after hook revokes them.
- * The API's Linear refreshes still update the row.
+ * Backs `/link-social`'s check against two links racing, from one session or two: a callback neither overwrites a link-only row nor adds one the owner already has (per its `LinkLimit`), so the later link's tokens stay unstored and its after hook revokes them.
+ * Linking an account the owner already has ends at the return address with `LINK_ERRORS.alreadyLinked`, since Better Auth would report the refused update as linked. The API's Linear refreshes still update the row.
  */
 export function linkOnlyAccountHooks(providers: LinkOnlyProviders) {
 	return {
@@ -99,8 +125,8 @@ export function linkOnlyAccountHooks(providers: LinkOnlyProviders) {
 				try {
 					const accounts = await internalAdapter.findAccounts(created.userId)
 
-					return !accounts.some(
-						({ providerId }) => providerId === created.providerId
+					return !accounts.some(account =>
+						isLinked(account, created, providers)
 					)
 				} catch {
 					return false
@@ -111,7 +137,18 @@ export function linkOnlyAccountHooks(providers: LinkOnlyProviders) {
 			before: async (
 				{ providerId }: Partial<Account>,
 				context: GenericEndpointContext | null
-			) => !isLinkOnlyCallback(context, providerId, providers),
+			) => {
+				if (!context || !isLinkOnlyCallback(context, providerId, providers))
+					return true
+
+				const state = await getOAuthState()
+				const back = URL.parse(state?.errorURL ?? '')
+
+				if (!back) return false
+
+				back.searchParams.set('error', LINK_ERRORS.alreadyLinked)
+				throw context.redirect(back.href)
+			},
 		},
 	}
 }

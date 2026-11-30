@@ -27,7 +27,7 @@ import {
 } from './expo-sign-in.handler'
 import { refuseUnvouchedGoogleLink } from './google-link.handler'
 import { linearLink } from './linear-link.handler'
-import { LINEAR_PROVIDER_ID, LINEAR_STILL_CONNECTED } from './linear.constants'
+import { LINEAR_PROVIDER_ID } from './linear.constants'
 import { redactLogArgument } from './log-redaction.helper'
 import {
 	MCP_AUTHORIZATION_SCHEMA,
@@ -40,6 +40,7 @@ import {
 } from './mobile-sign-in.constants'
 import {
 	isLinkOnly,
+	type LinkOnlyProviders,
 	linkOnlyAccountHooks,
 	refuseProvider,
 	refuseUnsafeLink,
@@ -128,9 +129,11 @@ function toSignInMethod(path?: string): SignInMethod {
  */
 export function createAuth(options: CreateAuthOptions) {
 	const linear = options.linear && linearLink(options.linear)
-	const linkOnlyProviders = {
-		...(options.todoist && { [TODOIST_PROVIDER_ID]: TODOIST_STILL_CONNECTED }),
-		...(linear && { [LINEAR_PROVIDER_ID]: LINEAR_STILL_CONNECTED }),
+	const linkOnlyProviders: LinkOnlyProviders = {
+		...(options.todoist && {
+			[TODOIST_PROVIDER_ID]: { stillConnected: TODOIST_STILL_CONNECTED },
+		}),
+		...(linear && { [LINEAR_PROVIDER_ID]: { perAccount: true } }),
 	}
 	const appSchemes = options.trustExpoGo
 		? [MOBILE_APP_SCHEME, EXPO_GO_SCHEME]
