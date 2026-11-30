@@ -175,3 +175,20 @@ export function getMenuEdit(
 
 	return isSame ? undefined : { id: task.id, today, dueDate: dueDate ?? null }
 }
+
+/** The `tasks.edit` input of a task's title and description edited in its details: only what changed, undefined when nothing did. */
+export function getTextEdit(
+	task: Task,
+	today: CalendarDate,
+	draft: Pick<TaskDraft, 'title' | 'description'>
+) {
+	const title = getChanged(draft.title.trim(), task.title)
+	const description = getChanged(
+		draft.description.trim() || null,
+		task.description ?? null
+	)
+
+	return title === undefined && description === undefined
+		? undefined
+		: { id: task.id, today, title, description }
+}

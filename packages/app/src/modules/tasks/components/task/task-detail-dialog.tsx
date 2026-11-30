@@ -3,7 +3,7 @@ import { type CalendarDate, getDueChipLabel } from '@soonlane/domain'
 import { Button } from '@soonlane/ui/components/button'
 import { Dialog } from '@soonlane/ui/components/dialog'
 import { Hash, Inbox, Pencil, X } from 'lucide-react'
-import { useId, useState } from 'react'
+import { type MouseEvent, useId, useState } from 'react'
 import { ProjectViewContext } from '../../project-view.context'
 import { TaskComposer } from '../composer/task-composer'
 import { CompleteTaskButton } from './complete-task-button'
@@ -11,6 +11,11 @@ import { GoalProgress } from './goal-progress'
 import { TaskActionsMenu } from './task-actions-menu'
 import { TaskDescription } from './task-description'
 import { TaskMeta } from './task-meta'
+import { type TaskTextField, TaskTextEditor } from './task-text-editor'
+
+/** The title as Todoist shows it: plain text that turns into the editor on a click. */
+const EDITABLE_TEXT_CLASS =
+	'w-full cursor-text rounded-xs text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'
 
 interface TaskDetailDialogProps {
 	task: Task
@@ -20,8 +25,9 @@ interface TaskDetailDialogProps {
 }
 
 /**
- * A task opened from its row, as in Todoist: the whole title and description, its date, labels and goal,
- * with Edit swapping in the edit card, which takes focus since the Edit button that held it is gone. The row passes its live task, so a save shows at once.
+ * A task opened from its row, as in Todoist: the whole title and description, its date, labels and goal.
+ * A click on the title or description edits both in place; Edit swaps in the whole edit card, which takes focus since the Edit button that held it is gone.
+ * The row passes its live task, so a save shows at once.
  * The header names the project, so the line under the description leaves it out.
  */
 export function TaskDetailDialog({
@@ -31,8 +37,16 @@ export function TaskDetailDialog({
 	onClose,
 }: Readonly<TaskDetailDialogProps>) {
 	const [isEditing, setIsEditing] = useState(false)
+	const [editedText, setEditedText] = useState<TaskTextField>()
 	const titleId = useId()
 	const due = task.dueDate && getDueChipLabel(task.dueDate, task, today)
+
+	/** A link in the description opens its page instead. */
+	function editDescription(event: MouseEvent<HTMLDivElement>) {
+		if (event.target instanceof Element && event.target.closest('a')) return
+
+		setEditedText('description')
+	}
 
 	return (
 		<Dialog
@@ -74,7 +88,10 @@ export function TaskDetailDialog({
 
 						<div className="ml-auto flex items-center gap-1">
 							<Button
-								onClick={() => setIsEditing(true)}
+								onClick={() => {
+									setEditedText(undefined)
+									setIsEditing(true)
+								}}
 								size="sm"
 								variant="ghost"
 							>
@@ -107,17 +124,37 @@ export function TaskDetailDialog({
 						/>
 
 						<div className="flex min-w-0 flex-1 flex-col gap-3">
-							<h2
-								className="ph-mask text-lg leading-7 font-semibold break-words"
-								id={titleId}
-							>
-								{task.title}
-							</h2>
-
-							{task.description ? (
-								<TaskDescription description={task.description} />
+							{editedText ? (
+								<TaskTextEditor
+									focusField={editedText}
+									onClose={() => setEditedText(undefined)}
+									task={task}
+									today={today}
+								/>
 							) : (
-								<p className="text-sm text-faint-foreground">No description</p>
+								<>
+									<h2 className="ph-mask text-lg leading-7 font-semibold break-words">
+										<button
+											className={EDITABLE_TEXT_CLASS}
+											id={titleId}
+											onClick={() => setEditedText('title')}
+											type="button"
+										>
+											{task.title}
+										</button>
+									</h2>
+
+									{/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- the title button opens the same editor from the keyboard; links inside keep their own click */}
+									<div className="cursor-text" onClick={editDescription}>
+										{task.description ? (
+											<TaskDescription description={task.description} />
+										) : (
+											<p className="text-sm text-faint-foreground">
+												Description
+											</p>
+										)}
+									</div>
+								</>
 							)}
 
 							{task.goal && <GoalProgress goal={task.goal} />}
