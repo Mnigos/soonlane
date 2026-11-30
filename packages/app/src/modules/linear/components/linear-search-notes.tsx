@@ -16,7 +16,11 @@ export function LinearSearchNotes({
 	isError,
 }: Readonly<LinearSearchNotesProps>) {
 	const { linearConnectHref } = useHostApp()
-	const isEmpty = search?.match !== 'otherLink' && search?.issues.length === 0
+	// A partial answer cannot claim there are no matches, so the load error stands alone.
+	const isEmpty =
+		search?.match !== 'otherLink' &&
+		search?.issues.length === 0 &&
+		!search.incomplete
 
 	return (
 		<>
