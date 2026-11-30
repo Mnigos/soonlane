@@ -37,7 +37,7 @@ export class Auth extends Context.Service<
 			request: Request,
 			serve: (token: McpAccessToken) => Promise<Response | undefined>
 		) => Promise<Response>
-		/** Refreshes a linked account's tokens through its provider, stores the new pair encrypted and returns the access token; rejects with an error whose message is Better Auth's code. */
+		/** Refreshes a linked account's tokens through its provider, stores the new pair encrypted and returns the access token; rejects with an error whose message is `OAUTH_REFRESH_REFUSED` when the provider refused the refresh token, and Better Auth's code otherwise. */
 		readonly refreshStoredToken: (
 			userId: UserId,
 			accountId: string

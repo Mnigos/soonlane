@@ -34,7 +34,7 @@ export const linearStatusSchema = z.discriminatedUnion('state', [
 ])
 export type LinearStatus = z.infer<typeof linearStatusSchema>
 
-/** A picker result with its workspace's name, `null` while the user has one connection or before its name was read. */
+/** An issue with its workspace's name, for the picker and pinned chips; `null` while the user has one connection or before its name was read. */
 export const linearFoundIssueSchema = linearIssueSchema.extend({
 	workspace: z.string().nullable(),
 })
@@ -42,7 +42,7 @@ export type LinearFoundIssue = z.infer<typeof linearFoundIssueSchema>
 
 /**
  * Results from every connection Linear answered, in link order, with the lapsed ones to reconnect and `incomplete` when one could not be read; `lapsed`
- * once none answered and some lapsed, with the first one's `connectionId`. It fails when none answered and one could not be read.
+ * once every connection lapsed, with the first one's `connectionId`. It fails only when every connection could not be read.
  * `match` says what the query was: empty (`assigned`), text (`search`), an issue's identifier or link (`link`), or a link to anything else (`otherLink`, never sent to Linear).
  */
 export const linearIssueSearchSchema = z.discriminatedUnion('state', [
@@ -61,10 +61,10 @@ export type LinearIssueSearch = z.infer<typeof linearIssueSearchSchema>
 /**
  * A task's pins as Linear reads them now, each through the connection it was pinned through, and one kept without a connection through every
  * connection; leaves out an issue Linear no longer shows the user or could not read. `reconnect` names the pins whose connection lapsed (its
- * `connectionId`) or is gone (`null`).
+ * `connectionId`) or is gone, or all of them while the user has no connection (`null`).
  */
 export const linearIssuesSchema = z.object({
-	issues: z.array(linearIssueSchema),
+	issues: z.array(linearFoundIssueSchema),
 	reconnect: z.array(
 		z.object({ issueId: z.string(), connectionId: z.uuid().nullable() })
 	),

@@ -1,4 +1,4 @@
-import type { LinearIssue, Task } from '@soonlane/contracts'
+import type { LinearFoundIssue, Task } from '@soonlane/contracts'
 import { cn } from '@soonlane/ui/cn'
 import { Tooltip } from '@soonlane/ui/components/tooltip'
 import { useQuery } from '@tanstack/react-query'
@@ -30,7 +30,7 @@ export function LinearPins({ task }: Readonly<LinearPinsProps>) {
 			enabled: hasPins,
 		})
 	)
-	const liveById = new Map<string, LinearIssue>(
+	const liveById = new Map<string, LinearFoundIssue>(
 		data?.issues.map(issue => [issue.issueId, issue])
 	)
 	const reconnectById = new Map(
@@ -86,6 +86,10 @@ export function LinearPins({ task }: Readonly<LinearPinsProps>) {
 									)}
 								>
 									{live?.title ?? pin.title}
+								</span>
+
+								<span className="ph-mask max-w-24 shrink-0 truncate text-caption text-muted-foreground empty:hidden">
+									{live?.workspace}
 								</span>
 							</a>
 
