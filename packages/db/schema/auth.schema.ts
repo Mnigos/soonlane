@@ -7,6 +7,7 @@ import {
 	pgTable,
 	text,
 	timestamp,
+	uniqueIndex,
 	uuid,
 } from 'drizzle-orm/pg-core'
 
@@ -62,7 +63,14 @@ export const account = pgTable(
 		createdAt: timestamp('created_at').notNull().defaultNow(),
 		updatedAt: timestamp('updated_at').notNull().defaultNow(),
 	},
-	table => [index('account_user_idx').on(table.userId)]
+	table => [
+		index('account_user_idx').on(table.userId),
+		/** One row per provider account, so two links racing for the same one, by one user or two, cannot both be stored. */
+		uniqueIndex('account_provider_account_key').on(
+			table.providerId,
+			table.accountId
+		),
+	]
 )
 
 export const verification = pgTable('verification', {
