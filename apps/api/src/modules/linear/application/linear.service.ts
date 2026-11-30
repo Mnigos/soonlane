@@ -18,7 +18,7 @@ import {
 	LinearNotConfigured,
 	LinearNotConnected,
 	LinearPinLimitReached,
-	type LinearReadFailed,
+	LinearReadFailed,
 	LinearStillConnected,
 } from '../domain/linear.errors'
 import {
@@ -32,6 +32,8 @@ import {
 	type ConnectionReads,
 	findMatching,
 	isConnected,
+	readPinIds,
+	toPinStatus,
 } from './linear-read.helper'
 
 export class LinearService extends Context.Service<
@@ -157,23 +159,27 @@ export const LinearServiceLive = Layer.effect(
 			}
 		)
 
+		/** A read failure is this connection's alone: Linear logged its reason, and the other connections still answer. */
 		const readThrough = <T>(
 			linked: LinearAccount,
 			read: (accessToken: string) => LinearRead<T>
-		): Effect.Effect<ConnectionRead<T>, LinearReadFailed | DbError> =>
+		): Effect.Effect<ConnectionRead<T>, DbError> =>
 			readAccessToken(linked).pipe(
 				Effect.flatMap(read),
 				Effect.map(answer => ({ state: 'connected' as const, linked, answer })),
-				Effect.catchTag('LinearConnectionLapsed', () =>
-					Effect.succeed({ state: 'lapsed' as const, linked })
-				)
+				Effect.catchTags({
+					LinearConnectionLapsed: () =>
+						Effect.succeed({ state: 'lapsed' as const, linked }),
+					LinearReadFailed: () =>
+						Effect.succeed({ state: 'failed' as const, linked }),
+				})
 			)
 
-		/** Runs a read through each of the owner's connections at once; one that Linear fails fails them all, as a Linear outage would. */
+		/** Runs a read through each of the owner's connections at once. */
 		const readEach = <T>(
 			ownerId: UserId,
 			read: (accessToken: string) => LinearRead<T>
-		): Effect.Effect<ConnectionReads<T>, LinearReadFailed | DbError> =>
+		): Effect.Effect<ConnectionReads<T>, DbError> =>
 			Effect.gen(function* () {
 				if (!linear) return { state: 'notConfigured' } as const
 
@@ -190,7 +196,7 @@ export const LinearServiceLive = Layer.effect(
 				return { state: 'read' as const, reads }
 			})
 
-		/** Keeps each name it reads, so a connection that lapses later still shows one. */
+		/** Keeps each name it reads, so a connection that lapses or fails later still shows one; lists every connection however its read went. */
 		const status = Effect.fn('LinearService.status')(function* (
 			ownerId: UserId
 		) {
@@ -219,6 +225,7 @@ export const LinearServiceLive = Layer.effect(
 			}
 		})
 
+		/** Fails only when no connection answered and at least one could not be read; with none answering and some lapsed, it names the first to reconnect. */
 		const searchIssues = Effect.fn('LinearService.searchIssues')(function* (
 			ownerId: UserId,
 			query: string
@@ -230,12 +237,18 @@ export const LinearServiceLive = Layer.effect(
 
 			if (read.state !== 'read') return read
 
-			const [first] = read.reads
 			const connected = read.reads.filter(isConnected)
+			const lapsed = read.reads.filter(({ state }) => state === 'lapsed')
+			const failed = read.reads.some(({ state }) => state === 'failed')
+			const [firstLapsed] = lapsed
 			const named = read.reads.length > 1
 
-			if (first && connected.length === 0)
-				return { state: 'lapsed' as const, connectionId: first.linked.id }
+			if (connected.length === 0 && failed) return yield* new LinearReadFailed()
+			if (connected.length === 0 && firstLapsed)
+				return {
+					state: 'lapsed' as const,
+					connectionId: firstLapsed.linked.id,
+				}
 
 			return {
 				state: 'connected' as const,
@@ -246,10 +259,18 @@ export const LinearServiceLive = Layer.effect(
 						workspace: named ? linked.workspace : null,
 					}))
 				),
+				lapsed: lapsed.map(({ linked }) => ({
+					id: linked.id,
+					workspace: linked.workspace,
+				})),
+				incomplete: failed,
 			}
 		})
 
-		/** Reads each connection's pins on the task in one request; a pin whose connection is gone, or lapsed, is named to reconnect. */
+		/**
+		 * Reads each connection's pins on the task in one request, and pins kept without a connection through every connection, keeping the one that
+		 * finds them. A pin whose connection lapsed, or is gone, is named to reconnect; one whose connection failed stays a stored link.
+		 */
 		const listIssues = Effect.fn('LinearService.listIssues')(function* (
 			ownerId: UserId,
 			id: TaskId
@@ -259,38 +280,19 @@ export const LinearServiceLive = Layer.effect(
 			if (!linear || pinned.length === 0) return { issues: [], reconnect: [] }
 
 			const accounts = yield* repository.list(ownerId)
-			const pinnedThrough = (linked: LinearAccount) =>
-				pinned
-					.filter(pin => pin.linearAccountId === linked.linearAccountId)
-					.map(({ issueId }) => issueId)
 			const reads = yield* Effect.forEach(
-				accounts.filter(linked => pinnedThrough(linked).length > 0),
+				accounts.filter(linked => readPinIds(pinned, linked).length > 0),
 				linked =>
 					readThrough(linked, accessToken =>
-						linearApi.listIssues(accessToken, pinnedThrough(linked))
+						linearApi.listIssues(accessToken, readPinIds(pinned, linked))
 					),
 				{ concurrency: 'unbounded' }
 			)
-			const lapsed = reads
-				.filter(read => !isConnected(read))
-				.flatMap(({ linked }) =>
-					pinnedThrough(linked).map(issueId => ({
-						issueId,
-						connectionId: linked.id,
-					}))
-				)
-			const linkedIds = new Set(accounts.map(linked => linked.linearAccountId))
-			const gone = pinned
-				.filter(
-					pin =>
-						pin.linearAccountId !== null && !linkedIds.has(pin.linearAccountId)
-				)
-				.map(({ issueId }) => ({ issueId, connectionId: null }))
+			const { found, ...pinStatus } = toPinStatus(pinned, accounts, reads)
 
-			return {
-				issues: reads.filter(isConnected).flatMap(({ answer }) => answer),
-				reconnect: [...lapsed, ...gone],
-			}
+			if (found.length > 0) yield* pins.connect({ ownerId, id, found })
+
+			return pinStatus
 		})
 
 		/** An identifier may name issues in several workspaces; the first connection in link order that has it wins. */
@@ -302,12 +304,17 @@ export const LinearServiceLive = Layer.effect(
 			const read = yield* readEach(ownerId, accessToken =>
 				linearApi.findIssue(accessToken, issueId)
 			)
-			const connected =
-				read.state === 'read' ? read.reads.filter(isConnected) : []
+			const reads = read.state === 'read' ? read.reads : []
+			const connected = reads.filter(isConnected)
 			const found = connected.find(({ answer }) => answer !== undefined)
 
-			if (connected.length === 0) return yield* new LinearNotConnected()
-			if (!found?.answer) return yield* new LinearIssueNotFound()
+			if (!found?.answer) {
+				if (reads.some(({ state }) => state === 'failed'))
+					return yield* new LinearReadFailed()
+				if (connected.length === 0) return yield* new LinearNotConnected()
+
+				return yield* new LinearIssueNotFound()
+			}
 
 			const { state: _state, ...pinned } = found.answer
 			const task = yield* requireTask(

@@ -1,12 +1,18 @@
+import type { LinearIssue } from '@soonlane/contracts'
 import { Effect } from 'effect'
-import type { LinearIssueQuery } from '../domain/linear-issue-query.helper'
+import {
+	isInLinearWorkspace,
+	type LinearIssueQuery,
+} from '../domain/linear-issue-query.helper'
 import type { LinearAccount } from '../infrastructure/linear-account.repository'
+import type { PinConnection } from '../infrastructure/linear-pin.repository'
 import type { LinearApi } from './linear-api.port'
 
-/** A read through one Linear connection: Linear's answer, or lapsed when Linear no longer accepts its grant. */
+/** A read through one Linear connection: Linear's answer, lapsed when Linear no longer accepts its grant, or failed when Linear could not be read, which a Reconnect would not mend. */
 export type ConnectionRead<T> =
 	| { state: 'connected'; linked: LinearAccount; answer: T }
 	| { state: 'lapsed'; linked: LinearAccount }
+	| { state: 'failed'; linked: LinearAccount }
 export type ConnectedRead<T> = Extract<
 	ConnectionRead<T>,
 	{ state: 'connected' }
@@ -24,7 +30,7 @@ export function isConnected<T>(
 	return read.state === 'connected'
 }
 
-/** The issues a picker query names; a link to anything but an issue never reaches Linear. */
+/** The issues a picker query names; a pasted issue link matches only in its own workspace, and a link to anything but an issue never reaches Linear. */
 export function findMatching(
 	linearApi: LinearApi['Service'],
 	accessToken: string,
@@ -38,8 +44,67 @@ export function findMatching(
 		case 'link':
 			return linearApi
 				.findIssue(accessToken, query.identifier)
-				.pipe(Effect.map(issue => (issue ? [issue] : [])))
+				.pipe(
+					Effect.map(issue =>
+						issue && isInLinearWorkspace(issue.url, query.workspace)
+							? [issue]
+							: []
+					)
+				)
 		default:
 			return Effect.succeed([])
+	}
+}
+
+/** The pins a connection reads: those pinned through it, and every pin kept without a connection, since issue ids are unique across workspaces. */
+export function readPinIds(pinned: PinConnection[], linked: LinearAccount) {
+	return pinned
+		.filter(
+			({ linearAccountId }) =>
+				linearAccountId === null || linearAccountId === linked.linearAccountId
+		)
+		.map(({ issueId }) => issueId)
+}
+
+/**
+ * What a task's pin reads come to: the live issues, the pins to reconnect (their connection lapsed, or is gone), and the pins kept without a
+ * connection that Linear found, with the connection that found them. A pin whose connection failed is in none and stays a stored link.
+ */
+export function toPinStatus(
+	pinned: PinConnection[],
+	accounts: LinearAccount[],
+	reads: ConnectionRead<LinearIssue[]>[]
+) {
+	const connected = reads.filter(isConnected)
+	const linkedIds = new Set(accounts.map(linked => linked.linearAccountId))
+	const unkeyed = new Set(
+		pinned
+			.filter(({ linearAccountId }) => linearAccountId === null)
+			.map(({ issueId }) => issueId)
+	)
+	const lapsed = reads
+		.filter(({ state }) => state === 'lapsed')
+		.flatMap(({ linked }) =>
+			pinned
+				.filter(pin => pin.linearAccountId === linked.linearAccountId)
+				.map(({ issueId }) => ({ issueId, connectionId: linked.id }))
+		)
+	const gone = pinned
+		.filter(
+			pin => pin.linearAccountId !== null && !linkedIds.has(pin.linearAccountId)
+		)
+		.map(({ issueId }) => ({ issueId, connectionId: null }))
+
+	return {
+		issues: connected.flatMap(({ answer }) => answer),
+		reconnect: [...lapsed, ...gone],
+		found: connected.flatMap(({ linked, answer }) =>
+			answer
+				.filter(({ issueId }) => unkeyed.has(issueId))
+				.map(({ issueId }) => ({
+					issueId,
+					linearAccountId: linked.linearAccountId,
+				}))
+		),
 	}
 }

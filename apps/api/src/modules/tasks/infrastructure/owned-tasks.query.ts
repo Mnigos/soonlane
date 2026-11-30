@@ -294,6 +294,36 @@ export function ownedTasks(database: Queries, ownerId: UserId) {
 					},
 				})
 		},
+		/** Gives pins kept without a connection the one Linear found them through; leaves a pin that has one, and a task the owner lacks, alone. */
+		connectLinearPins: async (
+			id: TaskId,
+			found: Pick<ConnectedLinearPin, 'issueId' | 'linearAccountId'>[]
+		) => {
+			const connected = await Promise.all(
+				found.map(
+					async ({ issueId, linearAccountId }) =>
+						await database
+							.update(linearPin)
+							.set({ linearAccountId })
+							.where(
+								and(
+									eq(linearPin.issueId, issueId),
+									isNull(linearPin.linearAccountId),
+									inArray(
+										linearPin.taskId,
+										database
+											.select({ id: task.id })
+											.from(task)
+											.where(and(owned, eq(task.id, id)))
+									)
+								)
+							)
+							.returning({ issueId: linearPin.issueId })
+				)
+			)
+
+			return connected.flat()
+		},
 		/** The task's pins with the connection each was pinned through; none for a task that does not belong to the owner. */
 		listLinearPins: async (id: TaskId) =>
 			await database
