@@ -5,5 +5,3 @@ export const LINEAR_CONNECT_PATH = '/linear'
 export const LINEAR_GRAPHQL_URL = 'https://api.linear.app/graphql'
 export const LINEAR_REVOKE_URL = 'https://api.linear.app/oauth/revoke'
 export const LINEAR_TOKEN_URL = 'https://api.linear.app/oauth/token'
-/** Better Auth's error code when `/link-social` is refused because the user already has a Linear row. */
-export const LINEAR_STILL_CONNECTED = 'LINEAR_STILL_CONNECTED'
