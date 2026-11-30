@@ -103,8 +103,9 @@ function isLinkOnlyCallback(
 }
 
 /**
- * Backs `/link-social`'s check against two links racing, from one session or two: a callback neither overwrites a link-only row nor adds one the owner already has (per its `LinkLimit`), so the later link's tokens stay unstored and its after hook revokes them.
- * Linking an account the owner already has ends at the return address with `LINK_ERRORS.alreadyLinked`, since Better Auth would report the refused update as linked. The API's Linear refreshes still update the row.
+ * Backs `/link-social`'s check against two links racing, from one session or two: a callback adds no row the owner already has (per its `LinkLimit`), so the later link's tokens stay unstored and its after hook revokes them.
+ * Better Auth updates a row only for its own owner. For a provider linked once per account, that update is a reconnect: the new pair replaces the stored one in the same row, and neither is revoked.
+ * For a provider linked once, it ends at the return address with `LINK_ERRORS.alreadyLinked`, since Better Auth would report the refused update as linked. The API's Linear refreshes still update the row.
  */
 export function linkOnlyAccountHooks(providers: LinkOnlyProviders) {
 	return {
@@ -138,6 +139,13 @@ export function linkOnlyAccountHooks(providers: LinkOnlyProviders) {
 				if (!isLinkOnlyCallback(context, providerId, providers)) return true
 
 				const state = await getOAuthState()
+				const limit = isLinkOnly(providerId, providers)
+					? providers[providerId]
+					: undefined
+
+				if (state?.link && limit !== undefined && 'perAccount' in limit)
+					return true
+
 				const back = URL.parse(state?.errorURL ?? '')
 
 				if (!back) return false
