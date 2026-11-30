@@ -73,6 +73,8 @@ export { refreshStoredOAuthToken } from './oauth-token.helper'
 export const CLIENT_IP_HEADER = 'x-soonlane-client-ip'
 const RATE_LIMIT_WINDOW_S = 60
 const SIGN_IN_RATE_LIMIT = { window: RATE_LIMIT_WINDOW_S, max: 10 }
+/** Linear skips its consent screen, and with it the workspace switcher, for an app the user already authorized; without it "Connect another workspace" would link the same workspace again. */
+const LINEAR_LINK_PARAMS = { prompt: 'consent' }
 /** Endpoints that hand a stored provider token to the browser or remove a linked account, which the app does not use (the API reads tokens server-side), and the emailOTP endpoints it does not use. */
 const DISABLED_PATHS = [
 	'/get-access-token',
@@ -265,6 +267,11 @@ export function createAuth(options: CreateAuthOptions) {
 					)
 				if (ctx.path === '/link-social')
 					await refuseUnsafeLink(ctx, provider, linkOnlyProviders)
+				// Added after the check, which refuses any parameter a client sends.
+				if (ctx.path === '/link-social' && provider === LINEAR_PROVIDER_ID)
+					return {
+						context: { body: { additionalParams: LINEAR_LINK_PARAMS } },
+					}
 			}),
 			after: createAuthMiddleware(async ctx => {
 				const hintCookie = getSignedInHintCookie(options.cookiePrefix)

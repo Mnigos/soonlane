@@ -98,7 +98,7 @@ function isLinkOnlyCallback(
 	context: GenericEndpointContext | null,
 	providerId: unknown,
 	providers: LinkOnlyProviders
-) {
+): context is GenericEndpointContext {
 	return context?.path === '/callback/:id' && isLinkOnly(providerId, providers)
 }
 
@@ -113,10 +113,7 @@ export function linkOnlyAccountHooks(providers: LinkOnlyProviders) {
 				created: Account,
 				context: GenericEndpointContext | null
 			) => {
-				if (
-					!context ||
-					!isLinkOnlyCallback(context, created.providerId, providers)
-				)
+				if (!isLinkOnlyCallback(context, created.providerId, providers))
 					return true
 
 				const { internalAdapter } = context.context
@@ -138,8 +135,7 @@ export function linkOnlyAccountHooks(providers: LinkOnlyProviders) {
 				{ providerId }: Partial<Account>,
 				context: GenericEndpointContext | null
 			) => {
-				if (!context || !isLinkOnlyCallback(context, providerId, providers))
-					return true
+				if (!isLinkOnlyCallback(context, providerId, providers)) return true
 
 				const state = await getOAuthState()
 				const back = URL.parse(state?.errorURL ?? '')
