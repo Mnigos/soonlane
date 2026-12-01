@@ -5,7 +5,7 @@ import type {
 	LinearStatus,
 	Task,
 } from '@soonlane/contracts'
-import type { TaskId, UserId } from '@soonlane/domain'
+import type { LinearConnectionId, TaskId, UserId } from '@soonlane/domain'
 import { Clock, Context, Effect, Fiber, Layer, Semaphore } from 'effect'
 import { Auth } from '@/modules/identity/application/auth.port'
 import { requireTask } from '@/modules/tasks/application/tasks.service.helper'
@@ -74,7 +74,7 @@ export class LinearService extends Context.Service<
 		/** Fails, keeping the connection, when Linear did not confirm a revocation. */
 		readonly disconnect: (
 			ownerId: UserId,
-			connectionId: string
+			connectionId: LinearConnectionId
 		) => Effect.Effect<
 			void,
 			LinearNotConfigured | LinearStillConnected | DbError
@@ -352,7 +352,7 @@ export const LinearServiceLive = Layer.effect(
 
 		/** Uninterruptible once it holds the permit, so a dropped request cannot free it while revocations still run and a refresh writes a new pair behind them. */
 		const disconnect = Effect.fn('LinearService.disconnect')(
-			function* (ownerId: UserId, connectionId: string) {
+			function* (ownerId: UserId, connectionId: LinearConnectionId) {
 				if (!linear) return yield* new LinearNotConfigured()
 
 				const linked = yield* repository.find({ id: connectionId, ownerId })

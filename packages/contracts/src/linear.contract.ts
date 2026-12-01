@@ -1,5 +1,9 @@
 import { oc } from '@orpc/contract'
-import { LINEAR_PINS_PER_TASK_MAX, taskIdSchema } from '@soonlane/domain'
+import {
+	LINEAR_PINS_PER_TASK_MAX,
+	linearConnectionIdSchema,
+	taskIdSchema,
+} from '@soonlane/domain'
 import { z } from 'zod'
 import { authErrors } from './auth.errors'
 import { linearIssueSchema } from './linear-issue.schemas'
@@ -18,7 +22,7 @@ const unconnectedSchemas = [
  * this time, which a Reconnect would not mend.
  */
 export const linearConnectionSchema = z.object({
-	id: z.uuid(),
+	id: linearConnectionIdSchema,
 	workspace: z.string().nullable(),
 	state: z.enum(['connected', 'lapsed', 'failed']),
 })
@@ -47,7 +51,10 @@ export type LinearFoundIssue = z.infer<typeof linearFoundIssueSchema>
  */
 export const linearIssueSearchSchema = z.discriminatedUnion('state', [
 	...unconnectedSchemas,
-	z.object({ state: z.literal('lapsed'), connectionId: z.uuid() }),
+	z.object({
+		state: z.literal('lapsed'),
+		connectionId: linearConnectionIdSchema,
+	}),
 	z.object({
 		state: z.literal('connected'),
 		match: z.enum(['assigned', 'search', 'link', 'otherLink']),
@@ -66,12 +73,17 @@ export type LinearIssueSearch = z.infer<typeof linearIssueSearchSchema>
 export const linearIssuesSchema = z.object({
 	issues: z.array(linearFoundIssueSchema),
 	reconnect: z.array(
-		z.object({ issueId: z.string(), connectionId: z.uuid().nullable() })
+		z.object({
+			issueId: z.string(),
+			connectionId: linearConnectionIdSchema.nullable(),
+		})
 	),
 })
 export type LinearIssues = z.infer<typeof linearIssuesSchema>
 
-export const linearConnectionInputSchema = z.object({ id: z.uuid() })
+export const linearConnectionInputSchema = z.object({
+	id: linearConnectionIdSchema,
+})
 export type LinearConnectionInput = z.infer<typeof linearConnectionInputSchema>
 
 export const linearPinInputSchema = z.object({
