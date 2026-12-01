@@ -112,7 +112,7 @@ export async function revokeLinearToken(token: string, kind: OAuthTokenKind) {
 
 const tokenResponseSchema = z.looseObject({ access_token: z.string().min(1) })
 
-/** Linear answers a refresh token it no longer honours (revoked, expired or spent) with a client error; a server error or no answer is an outage. */
+/** Linear answers a refresh token it no longer honours (revoked, expired or spent) with a client error carrying an OAuth `error`; a server error, no answer, or a client error without one (a gateway or proxy) is an outage. */
 const REFUSED_REFRESH_STATUSES = new Set([400, 401])
 /** Client errors about Soonlane's own app, such as a wrong client secret, rather than the user's grant; a Reconnect would not mend them. */
 const CLIENT_ERRORS = new Set(['invalid_client', 'unauthorized_client'])
@@ -138,10 +138,10 @@ async function refreshLinearToken(
 
 	if (error) {
 		const reason: unknown = 'error' in error ? error.error : undefined
-		const isClientError =
-			typeof reason === 'string' && CLIENT_ERRORS.has(reason)
+		const isGrantError =
+			typeof reason === 'string' && !CLIENT_ERRORS.has(reason)
 
-		if (REFUSED_REFRESH_STATUSES.has(error.status) && !isClientError)
+		if (REFUSED_REFRESH_STATUSES.has(error.status) && isGrantError)
 			markRefreshRefused()
 		throw new Error(String(error.status))
 	}
