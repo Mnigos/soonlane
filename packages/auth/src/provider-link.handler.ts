@@ -181,7 +181,10 @@ export function linkOnlyAccountHooks(providers: LinkOnlyProviders) {
 	}
 }
 
-/** Unknown counts as not stored, so a failed lookup revokes rather than leaves a live grant behind. */
+/**
+ * Unknown counts as not stored, so a failed lookup of the owner's rows revokes rather than leaves a live grant behind. Each row is decrypted on
+ * its own: another row's token this server cannot read must not hide the row that holds the callback's pair.
+ */
 async function isStored(
 	context: AuthContext,
 	providerId: string,
@@ -193,11 +196,15 @@ async function isStored(
 		const stored = await Promise.all(
 			accounts
 				.filter(account => account.providerId === providerId)
-				.map(async account =>
-					account.accessToken
-						? await decryptOAuthToken(account.accessToken, context)
-						: undefined
-				)
+				.map(async ({ accessToken: encrypted }) => {
+					if (!encrypted) return undefined
+
+					try {
+						return await decryptOAuthToken(encrypted, context)
+					} catch {
+						return undefined
+					}
+				})
 		)
 
 		return stored.includes(accessToken)
