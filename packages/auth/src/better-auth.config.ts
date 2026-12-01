@@ -154,7 +154,8 @@ export function createAuth(options: CreateAuthOptions) {
 			...appSchemes.map(scheme => `${scheme}//`),
 		],
 		disabledPaths: DISABLED_PATHS,
-		onAPIError: { errorURL: `${options.appUrl}/login` },
+		// Without `throw`, Better Auth's router prints an unexpected error whole, SQL parameters included; the caller logs it instead.
+		onAPIError: { errorURL: `${options.appUrl}/login`, throw: true },
 		database: drizzleAdapter(options.database, {
 			provider: 'pg',
 			schema: {

@@ -14,8 +14,10 @@ import {
 	AnalyticsConsent,
 } from '@/modules/analytics/application/analytics.port'
 import { AnalyticsService } from '@/modules/analytics/application/analytics.service'
+import { toErrorName } from '@/modules/analytics/domain/error-name.helper'
 import { Email } from '@/modules/email/application/email.port'
 import { AppConfig } from '@/platform/config/app.config'
+import { findDriverErrorCode } from '@/platform/db/db.errors'
 import { Db } from '@/platform/db/db.layer'
 import { Auth } from '../application/auth.port'
 
@@ -104,7 +106,31 @@ export const BetterAuthLive = Layer.effect(
 		})
 
 		return Auth.of({
-			handle: async request => await auth.handler(request),
+			handle: async request => {
+				try {
+					const response = await auth.handler(request)
+
+					// With `onAPIError.throw`, Better Auth no longer logs the 500 answers it makes itself.
+					if (response.status >= 500)
+						Effect.runSyncWith(context)(
+							Effect.logError('Auth request answered', response.status)
+						)
+
+					return response
+				} catch (error) {
+					const code = findDriverErrorCode(error)
+
+					await Effect.runPromiseWith(context)(
+						Effect.logError(
+							'Auth request failed',
+							toErrorName(error),
+							...(code ? [code] : [])
+						).pipe(Effect.andThen(analytics.captureException(error)))
+					)
+
+					return new Response(null, { status: 500 })
+				}
+			},
 			readStoredToken: async stored => await readStoredOAuthToken(auth, stored),
 			serveMcpRequest: async (request, serve) =>
 				await serveMcpRequest(auth, {
