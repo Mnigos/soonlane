@@ -24,6 +24,7 @@ export interface McpAccessToken {
 export class Auth extends Context.Service<
 	Auth,
 	{
+		/** Better Auth's answer, logged by status when it is a 5xx; an unexpected failure becomes an empty 500, logged by name and SQLSTATE or Node code only and sent to PostHog. */
 		readonly handle: (request: Request) => Promise<Response>
 		readonly getSession: (headers: Headers) => Promise<SessionLookup>
 		/** Decrypts a provider token from the `account` table with Better Auth's own key. */
