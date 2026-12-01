@@ -20,7 +20,8 @@ import { toReconnectHref } from '../helpers/linear-reconnect.helper'
 import { useDisconnectLinearMutation } from '../hooks/use-disconnect-linear-mutation'
 
 const LINEAR_URL = 'https://linear.app'
-const STATUS_CLASS = 'ml-auto text-caption text-muted-foreground'
+const STATUS_CLASS =
+	'ml-auto shrink-0 whitespace-nowrap text-caption text-muted-foreground'
 /** Base UI's default for real submenus such as a label's Color, which a root menu lacks: beside the item, or below it when neither side fits, as in a phone's drawer. */
 const SUBMENU_COLLISION_AVOIDANCE = { fallbackAxisSide: 'end' } as const
 
@@ -66,7 +67,7 @@ export function LinearMenuItem({ className }: Readonly<LinearMenuItemProps>) {
 
 	return (
 		<Menu>
-			<MenuTrigger className={cn(className, 'data-popup-open:bg-hover')}>
+			<MenuTrigger className={cn(className, 'w-full data-popup-open:bg-hover')}>
 				{icon}
 
 				{LINEAR_COPY.menuItem}
