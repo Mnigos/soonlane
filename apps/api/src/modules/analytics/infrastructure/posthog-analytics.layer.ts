@@ -22,7 +22,10 @@ const REQUEST_TIMEOUT_MS = 3000
 const FETCH_RETRY_COUNT = 1
 /** The request runs in the deletion sweep, so no user waits for it. */
 const DELETE_TIMEOUT_MS = 10_000
-/** Bounds the final flush of PostHog and Sentry, which run together and each to its own end; with the server's drain it has to fit in Railway's `drainingSeconds`. */
+/**
+ * One deadline for the final flush of PostHog and Sentry, which run together. Each SDK gets it too, but Sentry's `close` can
+ * spend it twice (processing, then the transport); with the server's drain it has to fit in Railway's `drainingSeconds`.
+ */
 const SHUTDOWN_TIMEOUT_MS = 10_000
 const decodeDeletionAnswer = Schema.decodeUnknownEffect(
 	Schema.Struct({
@@ -67,17 +70,25 @@ const disabledAnalytics = Analytics.of({
 	deletePerson: () => Effect.void,
 })
 
-/** A final flush that rejected, logged by the error's name only, as the batch failures are. */
-function logFlushFailure(
+/**
+ * One tracker's final flush. A rejection is logged by the error's name only, as the batch failures are; a flush the
+ * shutdown deadline interrupts is logged by the tracker's name. `flushed` is logged on success.
+ */
+function finalFlush(
 	tracker: string,
-	result: PromiseSettledResult<unknown>
+	flush: () => Promise<unknown>,
+	flushed?: string
 ) {
-	return result.status === 'rejected'
-		? Effect.logWarning(
-				`${tracker} final flush failed`,
-				toErrorName(result.reason)
-			)
-		: Effect.void
+	return Effect.tryPromise({ try: flush, catch: toErrorName }).pipe(
+		Effect.matchEffect({
+			onFailure: name =>
+				Effect.logWarning(`${tracker} final flush failed`, name),
+			onSuccess: () => (flushed ? Effect.logInfo(flushed) : Effect.void),
+		}),
+		Effect.onInterrupt(() =>
+			Effect.logWarning(`${tracker} final flush incomplete at the deadline`)
+		)
+	)
 }
 
 function failWith(reason: string | number) {
@@ -162,22 +173,27 @@ export const PostHogAnalyticsLive = Layer.effect(
 				return created
 			}),
 			created =>
-				Effect.promise(
-					async () =>
-						await Promise.allSettled([
-							created?.shutdown(SHUTDOWN_TIMEOUT_MS),
-							closeSentry(SHUTDOWN_TIMEOUT_MS),
-						])
+				Effect.all(
+					[
+						created
+							? finalFlush(
+									'PostHog',
+									async () => await created.shutdown(SHUTDOWN_TIMEOUT_MS),
+									'PostHog queue flushed'
+								)
+							: Effect.void,
+						finalFlush(
+							'Sentry',
+							async () => await closeSentry(SHUTDOWN_TIMEOUT_MS)
+						),
+					],
+					{ concurrency: 'unbounded', discard: true }
 				).pipe(
-					Effect.andThen(([posthog, sentry]) =>
-						Effect.all([
-							logFlushFailure('PostHog', posthog),
-							logFlushFailure('Sentry', sentry),
-							created && posthog.status === 'fulfilled'
-								? Effect.logInfo('PostHog queue flushed')
-								: Effect.void,
-						])
-					)
+					// The deadline interrupts what is still pending; the release itself always succeeds.
+					Effect.timeoutOrElse({
+						duration: SHUTDOWN_TIMEOUT_MS,
+						orElse: () => Effect.void,
+					})
 				)
 		)
 
