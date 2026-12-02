@@ -10,6 +10,11 @@ const PRIVATE_ROUTES = [
 const ORIGIN = /^[a-z][\d+.a-z-]*:\/\/[^/]*/iu
 /** A scheme-relative URL's host (`//api.example`); the string also reads as a path with a doubled slash. */
 const SCHEME_RELATIVE_ORIGIN = /^\/\/[^/]*/u
+/**
+ * An origin's userinfo (`user:password@`), up to the authority's last `@`. It needs one character before the `@`, so a
+ * frame path like `webpack://@scope/pkg/file.js` keeps its npm scope.
+ */
+const USERINFO = /^(?<scheme>[^/]*\/\/)[^/]+@/u
 /** The router matches `//labels/Work` as the label route. */
 const REPEATED_SLASHES = /\/{2,}/gu
 /** Breadcrumb data that holds a URL: `fetch` and `xhr` crumbs' `url`, navigation crumbs' `from` and `to`. */
@@ -65,7 +70,7 @@ function redactPath(path: string) {
 }
 
 /**
- * A URL as error reports keep it: without its query string and fragment, and with a private route's param
+ * A URL as error reports keep it: without its userinfo, query string and fragment, and with a private route's param
  * replaced by its name (`/labels/:name`, `/calendar/:token`), matched the way the router and PostHog's sanitizer match.
  * A string starting with `//` is redacted in both readings: as a scheme-relative URL (`//api.example/labels/Work`) and
  * as a path the router matches (`//labels/Work`). The host reading runs first: its param sits one segment after the
@@ -77,7 +82,8 @@ export function redactReportUrl(url: string) {
 	const origin =
 		(ORIGIN.exec(withoutQuery) ??
 			SCHEME_RELATIVE_ORIGIN.exec(withoutQuery))?.[0] ?? ''
-	const redacted = `${origin}${redactPath(withoutQuery.slice(origin.length))}`
+	const host = origin.replace(USERINFO, '$<scheme>')
+	const redacted = `${host}${redactPath(withoutQuery.slice(origin.length))}`
 
 	return origin.startsWith('//') ? redactPath(redacted) : redacted
 }
