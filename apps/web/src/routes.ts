@@ -42,6 +42,10 @@ export const routes = rootRoute('routes/__root.tsx', [
 	),
 	route('/health', 'modules/hosting/presentation/routes/health.route.ts'),
 	route(
+		'/staging/error',
+		'modules/hosting/presentation/routes/staging-error.route.tsx'
+	),
+	route(
 		'/.well-known/assetlinks[.]json',
 		'modules/hosting/presentation/routes/asset-links.route.ts'
 	),
