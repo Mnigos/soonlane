@@ -43,6 +43,7 @@ The `api` service:
 | `ALLOWED_EMAILS`       | optional                   | optional                           |
 | `POSTHOG_KEY`          | optional, the PostHog project key | optional                    |
 | `POSTHOG_PERSONAL_API_KEY` | a PostHog personal API key with `person:write`, for deleting an account's PostHog person; required whenever `POSTHOG_KEY` is set, or deleted accounts' persons wait in `person_deletion` | the same key, whenever `POSTHOG_KEY` is set |
+| `SENTRY_DSN`           | optional, the `soonlane-api` project's DSN in Rethrows; unset, no error goes to Rethrows ([error reporting](error-reporting.md)) | optional, the `soonlane-staging` project's DSN, the one DSN staging uses for all three Sentry variables |
 | `DESKTOP_MINIMUM_VERSION` | optional, the oldest desktop app version the API serves (`0.3.0`); unset, every version | optional |
 | `MOBILE_MINIMUM_VERSION` | optional, the oldest iPhone and Android app version the API serves (`0.3.0`); unset, every version | optional |
 | `TODOIST_CLIENT_ID`, `TODOIST_CLIENT_SECRET` | optional, both or neither: the Todoist app for Import from Todoist | the same app |
@@ -78,6 +79,8 @@ What the server sends:
 | `API_PROXY_SECRET`        | run     | the `api` service's value  | the `api` service's value          | the local API's value   |
 | `PORT`                    | run     | set by the service         | set by the service                 | 3000                    |
 | `ANDROID_CERT_FINGERPRINTS` | run   | Play app signing key and EAS key, by hand | EAS key, by hand    | unset                   |
+| `VITE_SENTRY_DSN`         | build   | optional, the `soonlane-web` project's DSN | optional, `soonlane-staging`'s DSN | unset |
+| `SENTRY_DSN`              | run     | optional, the `soonlane-api` project's DSN | optional, `soonlane-staging`'s DSN | unset |
 
 `APP_ENV` names the analytics `environment`. A `production` or `staging` build fails when `VITE_API_URL`, `VITE_AUTH_COOKIE_PREFIX` or `VITE_LANDING_URL` is missing, naming it: without the first two the pages call no API and look signed out, without the landing's origin the links to the legal pages and the changelog go nowhere. Development falls back to `soonlane-dev` and the landing on `http://localhost:3001`. Events go to `<VITE_API_URL>/ingest`. The `VITE_*` values are public and baked into the bundle, so a change needs a new build. The commit comes from `RAILWAY_GIT_COMMIT_SHA` on GitHub deploys, else from `APP_COMMIT` in `apps/web/commit.env`, which the staging workflow writes like the API's, else `dev`.
 
