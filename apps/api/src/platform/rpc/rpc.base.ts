@@ -24,7 +24,8 @@ function isExpected(cause: Cause.Cause<unknown>) {
 	)
 }
 
-const mapDomainErrors = base.middleware(
+/** Reports every unexpected failure once, then maps domain errors to oRPC errors; the staging router uses it too. */
+export const mapDomainErrors = base.middleware(
 	middlewareGen(function* mapDomainErrors({ next, context }) {
 		const analytics = yield* Analytics
 
