@@ -15,6 +15,7 @@ import { Route as modulesHostingPresentationRoutesAssetLinksDotrouteRouteImport 
 import { Route as modulesShellPresentationRoutesShellDotrouteRouteImport } from './modules/shell/presentation/routes/shell.route'
 import { Route as modulesIdentityPresentationRoutesLoginDotrouteRouteImport } from './modules/identity/presentation/routes/login.route'
 import { Route as modulesIdentityPresentationRoutesAndroidCallbackDotrouteRouteImport } from './modules/identity/presentation/routes/android-callback.route'
+import { Route as modulesHostingPresentationRoutesStagingErrorDotrouteRouteImport } from './modules/hosting/presentation/routes/staging-error.route'
 import { Route as modulesTasksPresentationRoutesUpcomingDotrouteRouteImport } from './modules/tasks/presentation/routes/upcoming.route'
 import { Route as modulesTasksPresentationRoutesCompletedDotrouteRouteImport } from './modules/tasks/presentation/routes/completed.route'
 import { Route as modulesTasksPresentationRoutesInboxDotrouteRouteImport } from './modules/tasks/presentation/routes/inbox.route'
@@ -60,6 +61,12 @@ const modulesIdentityPresentationRoutesAndroidCallbackDotrouteRoute =
   modulesIdentityPresentationRoutesAndroidCallbackDotrouteRouteImport.update({
     id: '/android/callback',
     path: '/android/callback',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const modulesHostingPresentationRoutesStagingErrorDotrouteRoute =
+  modulesHostingPresentationRoutesStagingErrorDotrouteRouteImport.update({
+    id: '/staging/error',
+    path: '/staging/error',
     getParentRoute: () => rootRouteImport,
   } as any)
 const modulesTasksPresentationRoutesUpcomingDotrouteRoute =
@@ -141,6 +148,7 @@ export interface FileRoutesByFullPath {
   '/.well-known/assetlinks.json': typeof modulesHostingPresentationRoutesAssetLinksDotrouteRoute
   '/login': typeof modulesIdentityPresentationRoutesLoginDotrouteRoute
   '/android/callback': typeof modulesIdentityPresentationRoutesAndroidCallbackDotrouteRoute
+  '/staging/error': typeof modulesHostingPresentationRoutesStagingErrorDotrouteRoute
   '/completed': typeof modulesTasksPresentationRoutesCompletedDotrouteRoute
   '/inbox': typeof modulesTasksPresentationRoutesInboxDotrouteRoute
   '/linear': typeof modulesLinearPresentationRoutesLinearDotrouteRoute
@@ -159,6 +167,7 @@ export interface FileRoutesByTo {
   '/.well-known/assetlinks.json': typeof modulesHostingPresentationRoutesAssetLinksDotrouteRoute
   '/login': typeof modulesIdentityPresentationRoutesLoginDotrouteRoute
   '/android/callback': typeof modulesIdentityPresentationRoutesAndroidCallbackDotrouteRoute
+  '/staging/error': typeof modulesHostingPresentationRoutesStagingErrorDotrouteRoute
   '/completed': typeof modulesTasksPresentationRoutesCompletedDotrouteRoute
   '/inbox': typeof modulesTasksPresentationRoutesInboxDotrouteRoute
   '/linear': typeof modulesLinearPresentationRoutesLinearDotrouteRoute
@@ -179,6 +188,7 @@ export interface FileRoutesById {
   '/_session/_shell': typeof modulesShellPresentationRoutesShellDotrouteRouteWithChildren
   '/_session/login': typeof modulesIdentityPresentationRoutesLoginDotrouteRoute
   '/android/callback': typeof modulesIdentityPresentationRoutesAndroidCallbackDotrouteRoute
+  '/staging/error': typeof modulesHostingPresentationRoutesStagingErrorDotrouteRoute
   '/_session/_shell/': typeof modulesTasksPresentationRoutesUpcomingDotrouteRoute
   '/_session/_shell/completed': typeof modulesTasksPresentationRoutesCompletedDotrouteRoute
   '/_session/_shell/inbox': typeof modulesTasksPresentationRoutesInboxDotrouteRoute
@@ -200,6 +210,7 @@ export interface FileRouteTypes {
     | '/.well-known/assetlinks.json'
     | '/login'
     | '/android/callback'
+    | '/staging/error'
     | '/completed'
     | '/inbox'
     | '/linear'
@@ -218,6 +229,7 @@ export interface FileRouteTypes {
     | '/.well-known/assetlinks.json'
     | '/login'
     | '/android/callback'
+    | '/staging/error'
     | '/completed'
     | '/inbox'
     | '/linear'
@@ -237,6 +249,7 @@ export interface FileRouteTypes {
     | '/_session/_shell'
     | '/_session/login'
     | '/android/callback'
+    | '/staging/error'
     | '/_session/_shell/'
     | '/_session/_shell/completed'
     | '/_session/_shell/inbox'
@@ -256,6 +269,7 @@ export interface RootRouteChildren {
   modulesHostingPresentationRoutesHealthDotrouteRoute: typeof modulesHostingPresentationRoutesHealthDotrouteRoute
   modulesHostingPresentationRoutesAssetLinksDotrouteRoute: typeof modulesHostingPresentationRoutesAssetLinksDotrouteRoute
   modulesIdentityPresentationRoutesAndroidCallbackDotrouteRoute: typeof modulesIdentityPresentationRoutesAndroidCallbackDotrouteRoute
+  modulesHostingPresentationRoutesStagingErrorDotrouteRoute: typeof modulesHostingPresentationRoutesStagingErrorDotrouteRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -300,6 +314,13 @@ declare module '@tanstack/react-router' {
       path: '/android/callback'
       fullPath: '/android/callback'
       preLoaderRoute: typeof modulesIdentityPresentationRoutesAndroidCallbackDotrouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/staging/error': {
+      id: '/staging/error'
+      path: '/staging/error'
+      fullPath: '/staging/error'
+      preLoaderRoute: typeof modulesHostingPresentationRoutesStagingErrorDotrouteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_session/_shell/': {
@@ -464,6 +485,8 @@ const rootRouteChildren: RootRouteChildren = {
     modulesHostingPresentationRoutesAssetLinksDotrouteRoute,
   modulesIdentityPresentationRoutesAndroidCallbackDotrouteRoute:
     modulesIdentityPresentationRoutesAndroidCallbackDotrouteRoute,
+  modulesHostingPresentationRoutesStagingErrorDotrouteRoute:
+    modulesHostingPresentationRoutesStagingErrorDotrouteRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
