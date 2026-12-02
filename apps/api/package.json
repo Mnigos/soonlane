@@ -14,6 +14,7 @@
     "@orpc/contract": "catalog:",
     "@orpc/effect": "catalog:",
     "@orpc/server": "catalog:",
+    "@sentry/bun": "11.18.0",
     "@soonlane/analytics": "workspace:*",
     "@soonlane/auth": "workspace:*",
     "@soonlane/contracts": "workspace:*",
