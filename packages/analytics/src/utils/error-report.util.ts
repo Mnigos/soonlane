@@ -8,6 +8,8 @@ const PRIVATE_ROUTES = [
 ].map(path => path.split('/'))
 /** An absolute URL's scheme and host; the rest is the path. */
 const ORIGIN = /^[a-z][\d+.a-z-]*:\/\/[^/]*/iu
+/** A scheme-relative URL's host (`//api.example`); the string also reads as a path with a doubled slash. */
+const SCHEME_RELATIVE_ORIGIN = /^\/\/[^/]*/u
 /** The router matches `//labels/Work` as the label route. */
 const REPEATED_SLASHES = /\/{2,}/gu
 /** Breadcrumb data that holds a URL: `fetch` and `xhr` crumbs' `url`, navigation crumbs' `from` and `to`. */
@@ -54,18 +56,30 @@ export interface ReportEvent {
 	}
 }
 
-/**
- * A URL as error reports keep it: without its query string and fragment, and with a private route's param
- * replaced by its name (`/labels/:name`, `/calendar/:token`), matched the way the router and PostHog's sanitizer match.
- */
-export function redactReportUrl(url: string) {
-	const [withoutQuery = ''] = url.split(/[?#]/u, 1)
-	const origin = ORIGIN.exec(withoutQuery)?.[0] ?? ''
-	const path = withoutQuery.slice(origin.length)
+/** A path with a private route's param replaced; a path no private route matches stays as written. */
+function redactPath(path: string) {
 	const collapsed = path.replace(REPEATED_SLASHES, '/')
 	const redacted = withoutPrivateParams(PRIVATE_ROUTES, collapsed)
 
-	return `${origin}${redacted === collapsed ? path : redacted}`
+	return redacted === collapsed ? path : redacted
+}
+
+/**
+ * A URL as error reports keep it: without its query string and fragment, and with a private route's param
+ * replaced by its name (`/labels/:name`, `/calendar/:token`), matched the way the router and PostHog's sanitizer match.
+ * A string starting with `//` is redacted in both readings: as a scheme-relative URL (`//api.example/labels/Work`) and
+ * as a path the router matches (`//labels/Work`). The host reading runs first: its param sits one segment after the
+ * path reading's, so the path reading still matches afterwards, while the reverse order would replace the literal the
+ * host reading matches. This holds because every private route is one literal and one param.
+ */
+export function redactReportUrl(url: string) {
+	const [withoutQuery = ''] = url.split(/[?#]/u, 1)
+	const origin =
+		(ORIGIN.exec(withoutQuery) ??
+			SCHEME_RELATIVE_ORIGIN.exec(withoutQuery))?.[0] ?? ''
+	const redacted = `${origin}${redactPath(withoutQuery.slice(origin.length))}`
+
+	return origin.startsWith('//') ? redactPath(redacted) : redacted
 }
 
 /** Only the method and the redacted URL: cookies, headers, the body, the query string and the client address never leave the process. */
