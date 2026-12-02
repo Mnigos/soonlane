@@ -137,9 +137,10 @@ export default defineConfig({
 	},
 	overrides: [
 		{
-			// Their tool loads them only through the default export: Vite (web, the site and the desktop page), content-collections, Drizzle Kit, Electrobun, Expo (app config and routes), commitlint, oxlint (config and plugin), oxfmt and Railway.
+			// Their tool loads them only through the default export: Vite (web, the site and the desktop page), TanStack Start's server entry, content-collections, Drizzle Kit, Electrobun, Expo (app config and routes), commitlint, oxlint (config and plugin), oxfmt and Railway.
 			files: [
 				'apps/web/vite.config.ts',
+				'apps/web/src/server.ts',
 				'apps/desktop/vite.config.ts',
 				'apps/landing/vite.config.ts',
 				'apps/landing/content-collections.ts',

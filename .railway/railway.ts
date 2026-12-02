@@ -111,7 +111,7 @@ export default defineRailway(ctx => {
 		preDeploy: 'bun packages/db/scripts/migrate.ts',
 		start: 'bun apps/api/dist/main.js',
 		healthcheck: '/health',
-		// Covers the server's 15 s drain plus PostHog's final flush (`posthog-analytics.layer.ts`) before SIGKILL.
+		// Covers the server's 15 s drain plus the final flush of PostHog and Sentry, run together (`posthog-analytics.layer.ts`), before SIGKILL.
 		deploy: { drainingSeconds: 30 },
 		regions: { [REGION]: 1 },
 		domains: [{ domain: hosts.api, port: PORT }],
@@ -136,6 +136,8 @@ export default defineRailway(ctx => {
 			ALLOWED_EMAILS: preserve(),
 			POSTHOG_KEY: preserve(),
 			POSTHOG_PERSONAL_API_KEY: preserve(),
+			// Rethrows' server DSN, entered by hand (docs/error-reporting.md).
+			SENTRY_DSN: preserve(),
 			DESKTOP_MINIMUM_VERSION: preserve(),
 			MOBILE_MINIMUM_VERSION: preserve(),
 			TODOIST_CLIENT_ID: preserve(),
@@ -172,6 +174,9 @@ export default defineRailway(ctx => {
 			API_INTERNAL_URL: `http://api.railway.internal:${PORT}`,
 			API_PROXY_SECRET: api.env.API_PROXY_SECRET,
 			VITE_POSTHOG_KEY: preserve(),
+			// Rethrows' DSNs, entered by hand: the browser's at build time, the server's at start (docs/error-reporting.md).
+			VITE_SENTRY_DSN: preserve(),
+			SENTRY_DSN: preserve(),
 			// Read per request: the SHA-256 of the Android signing certificates `assetlinks.json` lists, entered by hand.
 			ANDROID_CERT_FINGERPRINTS: preserve(),
 		},
