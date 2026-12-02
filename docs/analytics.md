@@ -1,6 +1,6 @@
 # Analytics
 
-Soonlane sends product analytics, session replays and exceptions to PostHog (EU cloud, project 337571). Everything is optional: without `VITE_POSTHOG_KEY` in the web app nothing is loaded and no consent banner appears, without `EXPO_PUBLIC_POSTHOG_KEY` in the iPhone app nothing is asked or sent, and without `POSTHOG_KEY` on the API no server event or exception is sent. With a key, what is sent depends on each visitor's answer ([Consent](#consent)). Soonlane is a public product: anyone can sign in with Google, so nothing here assumes one user.
+Soonlane sends product analytics, session replays and exceptions to PostHog (EU cloud, project 337571). Everything is optional: without `VITE_POSTHOG_KEY` in the web app nothing is loaded and no consent banner appears, without `EXPO_PUBLIC_POSTHOG_KEY` in the iPhone app nothing is asked or sent, and without `POSTHOG_KEY` on the API no server event or exception goes to PostHog. With a key, what is sent depends on each visitor's answer ([Consent](#consent)). Errors also go to Rethrows, Soonlane's own error tracker, whenever its DSN variables are set, with or without a PostHog key and whatever the answer ([error reporting](error-reporting.md)). Soonlane is a public product: anyone can sign in with Google, so nothing here assumes one user.
 
 ## Layout
 
@@ -91,7 +91,7 @@ The iPhone app's events carry `app_version` (`version.json`, through `apps/mobil
 
 - **Essential**, always on, no choice: the Better Auth session cookie, the `soonlane-sidebar` and `soonlane-no-date-section` preference cookies and the `<prefix>.consent` consent cookie itself.
 - **Analytics**, optional: product analytics with a persistent PostHog id and a person profile linked to the account, plus masked session replay.
-- Error reports are not a choice. They rest on legitimate interest in keeping the service working, carry no content (name and stack only), and follow the lanes below: identified with analytics granted, anonymous and cookieless otherwise, not sent from the browser before an answer.
+- Error reports are not a choice. They rest on legitimate interest in keeping the service working. PostHog's reports carry no content (name and stack only) and follow the lanes below: identified with analytics granted, anonymous and cookieless otherwise, not sent to PostHog from the browser before an answer. With `VITE_SENTRY_DSN` set, the browser also sends its errors to Rethrows from the first page, before an answer and after a refusal, without cookies, storage or a user id; with `SENTRY_DSN` set, the API sends its errors there with the user id when signed in. A Rethrows report carries more than PostHog's: the error's message and a breadcrumb trail. In the browser that trail holds clicks and key presses with the element's selector, navigations, fetch and XHR URLs without query or fragment and with label, project and calendar segments replaced, console lines with their arguments as logged, and the messages of the page's earlier reports. On the API, an uncaught exception, an unhandled rejection and an error thrown in a `Bun.serve` route arrive with their message; on the web server, so does what a request throws ([error reporting](error-reporting.md)).
 
 ### What each state sends
 
@@ -102,8 +102,10 @@ The iPhone app's events carry `app_version` (`version.json`, through `apps/mobil
 | `$pageview`, `$pageleave` | none | yes | anonymous, cookieless |
 | Session replay | none | masked | none |
 | Browser exceptions | none | identified when signed in | anonymous, cookieless |
+| Browser errors to Rethrows (`VITE_SENTRY_DSN`) | anonymous, no cookies or storage | same | same |
 | Server events (`user_signed_up`, `user_signed_in`, `first_task_created`, `todoist_imported`) | none | yes | none |
 | Server exceptions | always, with the user id when signed in | same | same |
+| Server errors to Rethrows (`SENTRY_DSN`) | always, with the user id when signed in | same | same |
 | Cookies and storage | the essential cookies only | posthog-js keys in localStorage and sessionStorage (`ph_<prefix>_posthog`, `ph_<prefix>_posthog_window_id`, `ph_<prefix>_posthog_session_registered_properties`, `ph_<prefix>_posthog_primary_window_exists`) and, for the shared domain (`soonlane.com`), the `ph_<prefix>_posthog` identity cookie, its `ph_<prefix>_posthog_cpm` companion and the `ph_<prefix>_consent` record, a year | the essential cookies only; nothing of PostHog's is kept (see Legal reasoning) |
 
 On `/desktop/*` and `/android/*` (the desktop and Android sign-in and callback screens) posthog-js never starts, whatever the answer: it starts at the first page outside them, so their one-time codes never reach it. Going back into one of them after it started (the browser's Back button) stops replay and loads that page as a fresh document, so the SDK is gone there too.
@@ -194,7 +196,7 @@ The dialog's Privacy policy link opens `/privacy` and closes the dialog. The ban
 - Feature flags are off (`advanced_disable_feature_flags`): the SDK never calls `/flags`, whose body carries the stored initial URL outside `before_send`.
 - Replay keeps the DOM attributes of the app's own assets as they are, for example the development stylesheet's `?routes=` query in a `<link href>`. They carry nothing personal.
 - Replay records no network headers or bodies and no console logs. JSON-LD capture is off. Surveys, product tours and conversations are off.
-- Server exceptions send the error name and stack frames only: driver errors embed SQL parameters such as session tokens, the same reason the logs carry names only.
+- Server exceptions that go through `Analytics.captureException` send the error name and stack frames only, to PostHog and to Rethrows: driver errors embed SQL parameters such as session tokens, the same reason the logs carry names only. An uncaught exception, an unhandled rejection or an error thrown in a `Bun.serve` route reaches Rethrows with its message ([error reporting](error-reporting.md)).
 
 ## Session replay masking
 
