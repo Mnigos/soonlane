@@ -1,3 +1,4 @@
+import './platform/config/sentry.config'
 import { Effect } from 'effect'
 import { runtime } from './platform/app.runtime'
 
