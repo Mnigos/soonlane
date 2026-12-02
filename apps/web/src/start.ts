@@ -1,3 +1,4 @@
+import { sentryGlobalRequestMiddleware } from '@sentry/tanstackstart-react'
 import { createCsrfMiddleware, createStart } from '@tanstack/react-start'
 import { compressionMiddleware } from './modules/hosting/presentation/compression.middleware'
 import { errorCacheMiddleware } from './modules/hosting/presentation/error-cache.middleware'
@@ -20,9 +21,13 @@ const csrfMiddleware = createCsrfMiddleware({
 	},
 })
 
-/** Outermost first: the error header also covers gzipped responses. */
+/**
+ * Outermost first: Sentry's reports what a request throws (a no-op until `server.ts` starts Sentry), and the error
+ * header also covers gzipped responses.
+ */
 export const startInstance = createStart(() => ({
 	requestMiddleware: [
+		sentryGlobalRequestMiddleware,
 		csrfMiddleware,
 		errorCacheMiddleware,
 		handOffPathMiddleware,
