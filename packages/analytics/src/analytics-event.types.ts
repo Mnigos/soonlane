@@ -4,6 +4,7 @@ import type { Checked, MatchesWireKeys } from './utils/snake-case-keys.util'
 
 export type ComposerSource =
 	| 'day_row'
+	| 'inbox_section'
 	| 'inbox_view'
 	| 'label_view'
 	| 'project_view'
