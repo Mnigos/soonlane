@@ -18,6 +18,7 @@ import {
 } from 'lucide-react'
 import { useState } from 'react'
 import { desktopHost } from '../../../../platform/rpc/desktop-host.client'
+import { toLinkPageHref } from '../helpers/link-page.helper'
 import { SIGN_OUT_FAILED } from '../helpers/sign-out-copy.constants'
 import { AccountNotDeletedDialog } from './account-not-deleted-dialog'
 import { DeleteAccountDialog } from './delete-account-dialog'
@@ -25,8 +26,6 @@ import { DeleteAccountDialog } from './delete-account-dialog'
 const MENU_ITEM_CLASS =
 	'flex h-8 cursor-pointer items-center gap-2 rounded-md px-2 text-sm transition-colors hover:bg-hover disabled:opacity-50'
 const DELETION_RETURN_KEY = ['desktop', 'deletion-return']
-/** The import links Todoist in the browser, which holds the OAuth state cookie and the web session. */
-const TODOIST_IMPORT_URL = new URL(TODOIST_IMPORT_PATH, import.meta.env.APP_URL)
 
 interface UserMenuProps {
 	user: SessionUser
@@ -114,7 +113,7 @@ export function UserMenu({ user, onShowShortcuts }: Readonly<UserMenuProps>) {
 					{todoist?.configured && (
 						<a
 							className={MENU_ITEM_CLASS}
-							href={TODOIST_IMPORT_URL.href}
+							href={toLinkPageHref(TODOIST_IMPORT_PATH, user.id)}
 							rel="noopener"
 							target="_blank"
 						>
