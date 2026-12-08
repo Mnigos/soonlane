@@ -102,6 +102,7 @@ export default defineConfig({
 				{ path: '/changelog' },
 				{ path: '/privacy' },
 				{ path: '/terms' },
+				{ path: '/support' },
 				{ path: '/blog' },
 				{ path: '/404', prerender: { outputPath: '/404.html' } },
 				{ path: '/robots.txt' },

@@ -65,6 +65,10 @@ export function LandingFooter() {
 								Terms
 							</Link>
 
+							<Link className={FOOTER_LINK_CLASS} to="/support">
+								Support
+							</Link>
+
 							<a className={FOOTER_LINK_CLASS} href={`mailto:${CONTACT_EMAIL}`}>
 								Contact
 							</a>

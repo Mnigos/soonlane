@@ -8,6 +8,7 @@ export const routes = rootRoute('routes/__root.tsx', [
 	),
 	route('/privacy', 'modules/landing/presentation/routes/privacy.route.tsx'),
 	route('/terms', 'modules/landing/presentation/routes/terms.route.tsx'),
+	route('/support', 'modules/landing/presentation/routes/support.route.tsx'),
 	route('/blog', 'modules/blog/presentation/routes/blog.route.tsx'),
 	route('/blog/$slug', 'modules/blog/presentation/routes/post.route.tsx'),
 	route('/404', 'modules/landing/presentation/routes/not-found.route.tsx'),

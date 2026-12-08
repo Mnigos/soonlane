@@ -25,6 +25,7 @@ const SITEMAP_ENTRIES: SitemapEntry[] = [
 	{ path: '/changelog', lastmod: RELEASES[0]?.date },
 	{ path: '/privacy', lastmod: getLegalDocument('privacy').updated },
 	{ path: '/terms', lastmod: getLegalDocument('terms').updated },
+	{ path: '/support', lastmod: getLegalDocument('support').updated },
 	{
 		path: '/blog',
 		lastmod: POST_ENTRIES.map(({ lastmod }) => lastmod)

@@ -16,6 +16,7 @@ import { Route as modulesChangelogPresentationRoutesChangelogDotrouteRouteImport
 import { Route as modulesLandingPresentationRoutesPrivacyDotrouteRouteImport } from './modules/landing/presentation/routes/privacy.route'
 import { Route as modulesLandingPresentationRoutesRobotsDotrouteRouteImport } from './modules/landing/presentation/routes/robots.route'
 import { Route as modulesLandingPresentationRoutesSitemapDotrouteRouteImport } from './modules/landing/presentation/routes/sitemap.route'
+import { Route as modulesLandingPresentationRoutesSupportDotrouteRouteImport } from './modules/landing/presentation/routes/support.route'
 import { Route as modulesLandingPresentationRoutesTermsDotrouteRouteImport } from './modules/landing/presentation/routes/terms.route'
 import { Route as modulesBlogPresentationRoutesPostDotrouteRouteImport } from './modules/blog/presentation/routes/post.route'
 import { Route as modulesBlogPresentationRoutesRssDotrouteRouteImport } from './modules/blog/presentation/routes/rss.route'
@@ -62,6 +63,12 @@ const modulesLandingPresentationRoutesSitemapDotrouteRoute =
     path: '/sitemap.xml',
     getParentRoute: () => rootRouteImport,
   } as any)
+const modulesLandingPresentationRoutesSupportDotrouteRoute =
+  modulesLandingPresentationRoutesSupportDotrouteRouteImport.update({
+    id: '/support',
+    path: '/support',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const modulesLandingPresentationRoutesTermsDotrouteRoute =
   modulesLandingPresentationRoutesTermsDotrouteRouteImport.update({
     id: '/terms',
@@ -89,6 +96,7 @@ export interface FileRoutesByFullPath {
   '/privacy': typeof modulesLandingPresentationRoutesPrivacyDotrouteRoute
   '/robots.txt': typeof modulesLandingPresentationRoutesRobotsDotrouteRoute
   '/sitemap.xml': typeof modulesLandingPresentationRoutesSitemapDotrouteRoute
+  '/support': typeof modulesLandingPresentationRoutesSupportDotrouteRoute
   '/terms': typeof modulesLandingPresentationRoutesTermsDotrouteRoute
   '/blog/$slug': typeof modulesBlogPresentationRoutesPostDotrouteRoute
   '/blog/rss.xml': typeof modulesBlogPresentationRoutesRssDotrouteRoute
@@ -101,6 +109,7 @@ export interface FileRoutesByTo {
   '/privacy': typeof modulesLandingPresentationRoutesPrivacyDotrouteRoute
   '/robots.txt': typeof modulesLandingPresentationRoutesRobotsDotrouteRoute
   '/sitemap.xml': typeof modulesLandingPresentationRoutesSitemapDotrouteRoute
+  '/support': typeof modulesLandingPresentationRoutesSupportDotrouteRoute
   '/terms': typeof modulesLandingPresentationRoutesTermsDotrouteRoute
   '/blog/$slug': typeof modulesBlogPresentationRoutesPostDotrouteRoute
   '/blog/rss.xml': typeof modulesBlogPresentationRoutesRssDotrouteRoute
@@ -114,6 +123,7 @@ export interface FileRoutesById {
   '/privacy': typeof modulesLandingPresentationRoutesPrivacyDotrouteRoute
   '/robots.txt': typeof modulesLandingPresentationRoutesRobotsDotrouteRoute
   '/sitemap.xml': typeof modulesLandingPresentationRoutesSitemapDotrouteRoute
+  '/support': typeof modulesLandingPresentationRoutesSupportDotrouteRoute
   '/terms': typeof modulesLandingPresentationRoutesTermsDotrouteRoute
   '/blog/$slug': typeof modulesBlogPresentationRoutesPostDotrouteRoute
   '/blog/rss.xml': typeof modulesBlogPresentationRoutesRssDotrouteRoute
@@ -128,6 +138,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/robots.txt'
     | '/sitemap.xml'
+    | '/support'
     | '/terms'
     | '/blog/$slug'
     | '/blog/rss.xml'
@@ -140,6 +151,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/robots.txt'
     | '/sitemap.xml'
+    | '/support'
     | '/terms'
     | '/blog/$slug'
     | '/blog/rss.xml'
@@ -152,6 +164,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/robots.txt'
     | '/sitemap.xml'
+    | '/support'
     | '/terms'
     | '/blog/$slug'
     | '/blog/rss.xml'
@@ -165,6 +178,7 @@ export interface RootRouteChildren {
   modulesLandingPresentationRoutesPrivacyDotrouteRoute: typeof modulesLandingPresentationRoutesPrivacyDotrouteRoute
   modulesLandingPresentationRoutesRobotsDotrouteRoute: typeof modulesLandingPresentationRoutesRobotsDotrouteRoute
   modulesLandingPresentationRoutesSitemapDotrouteRoute: typeof modulesLandingPresentationRoutesSitemapDotrouteRoute
+  modulesLandingPresentationRoutesSupportDotrouteRoute: typeof modulesLandingPresentationRoutesSupportDotrouteRoute
   modulesLandingPresentationRoutesTermsDotrouteRoute: typeof modulesLandingPresentationRoutesTermsDotrouteRoute
   modulesBlogPresentationRoutesPostDotrouteRoute: typeof modulesBlogPresentationRoutesPostDotrouteRoute
   modulesBlogPresentationRoutesRssDotrouteRoute: typeof modulesBlogPresentationRoutesRssDotrouteRoute
@@ -221,6 +235,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof modulesLandingPresentationRoutesSitemapDotrouteRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/support': {
+      id: '/support'
+      path: '/support'
+      fullPath: '/support'
+      preLoaderRoute: typeof modulesLandingPresentationRoutesSupportDotrouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/terms': {
       id: '/terms'
       path: '/terms'
@@ -260,6 +281,8 @@ const rootRouteChildren: RootRouteChildren = {
     modulesLandingPresentationRoutesRobotsDotrouteRoute,
   modulesLandingPresentationRoutesSitemapDotrouteRoute:
     modulesLandingPresentationRoutesSitemapDotrouteRoute,
+  modulesLandingPresentationRoutesSupportDotrouteRoute:
+    modulesLandingPresentationRoutesSupportDotrouteRoute,
   modulesLandingPresentationRoutesTermsDotrouteRoute:
     modulesLandingPresentationRoutesTermsDotrouteRoute,
   modulesBlogPresentationRoutesPostDotrouteRoute:
