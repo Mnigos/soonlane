@@ -55,6 +55,11 @@
         "ascApiKeyPath": "./asc-api-key.p8",
         "ascApiKeyId": "TKJTQR47BX",
         "ascApiKeyIssuerId": "e56b0742-3fc7-4db9-9074-4f46fab33245"
+      },
+      "android": {
+        "serviceAccountKeyPath": "./play-service-account.json",
+        "track": "internal",
+        "releaseStatus": "completed"
       }
     }
   }
