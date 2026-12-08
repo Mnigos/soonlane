@@ -135,6 +135,9 @@ jobs:
     if: needs.stable.result == 'success' && vars.DESKTOP_RELEASES == 'true'
     runs-on: macos-15
     timeout-minutes: 45
+    # Railway skips a deploy when any check suite on the pushed commit failed, so a failure here on the release PR's
+    # merge leaves the run green; a manual stable run still fails.
+    continue-on-error: ${{ github.event_name == 'push' }}
     permissions:
       contents: write
     steps:
@@ -265,3 +268,10 @@ jobs:
         run: |
           security delete-keychain "$RUNNER_TEMP/signing.keychain-db" || true
           rm -f "$RUNNER_TEMP/certificate.p12"
+      - name: Report the failure
+        if: failure() && github.event_name == 'push'
+        run: |
+          echo "::error::The Mac app release for $TAG failed, so $TAG may not be latest yet. The run stays green so Railway still deploys this push; rerun this job."
+          echo "**The Mac app release for $TAG failed**, so $TAG may not be latest yet. The run stays green so Railway still deploys this push; rerun this job." >> "$GITHUB_STEP_SUMMARY"
+        env:
+          TAG: ${{ needs.stable.outputs.tag }}
