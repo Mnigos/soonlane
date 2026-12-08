@@ -1,5 +1,6 @@
 export * from './analytics.schema'
 export * from './auth.schema'
+export * from './billing.schema'
 export * from './calendar.schema'
 export * from './labels.schema'
 export * from './linear.schema'

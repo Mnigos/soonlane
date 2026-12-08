@@ -1,5 +1,5 @@
 import { oc } from '@orpc/contract'
-import { userIdSchema } from '@soonlane/domain'
+import { PLANS, userIdSchema } from '@soonlane/domain'
 import { z } from 'zod'
 
 export const sessionUserSchema = z.object({
@@ -8,6 +8,8 @@ export const sessionUserSchema = z.object({
 	/** The name to show: Google's, or the address for an account without one. */
 	name: z.string(),
 	image: z.string().optional(),
+	/** Read only by the web and desktop apps, never by the phone apps (ADR 0022); `pro` for everyone while this server has no Stripe keys. */
+	plan: z.enum(PLANS),
 })
 export type SessionUser = z.infer<typeof sessionUserSchema>
 

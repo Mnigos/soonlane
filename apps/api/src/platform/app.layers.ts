@@ -2,6 +2,9 @@ import { Layer } from 'effect'
 import { AnalyticsServiceLive } from '@/modules/analytics/application/analytics.service'
 import { PersonDeletionRepositoryLive } from '@/modules/analytics/infrastructure/person-deletion.repository'
 import { PostHogAnalyticsLive } from '@/modules/analytics/infrastructure/posthog-analytics.layer'
+import { BillingServiceLive } from '@/modules/billing/application/billing.service'
+import { BillingSubscriptionRepositoryLive } from '@/modules/billing/infrastructure/billing-subscription.repository'
+import { UnconfiguredPaymentProviderLive } from '@/modules/billing/infrastructure/unconfigured-payment-provider.layer'
 import { CalendarServiceLive } from '@/modules/calendar/application/calendar.service'
 import { CalendarSubscriptionRepositoryLive } from '@/modules/calendar/infrastructure/calendar-subscription.repository'
 import { EmailLive } from '@/modules/email/infrastructure/email.layer'
@@ -65,7 +68,17 @@ export const ServicesLive = Layer.mergeAll(
 ).pipe(
 	Layer.provideMerge(BetterAuthLive),
 	Layer.provideMerge(
-		AnalyticsServiceLive.pipe(Layer.provide(PersonDeletionRepositoryLive))
+		Layer.merge(
+			AnalyticsServiceLive.pipe(Layer.provide(PersonDeletionRepositoryLive)),
+			BillingServiceLive.pipe(
+				Layer.provide(
+					Layer.merge(
+						BillingSubscriptionRepositoryLive,
+						UnconfiguredPaymentProviderLive
+					)
+				)
+			)
+		)
 	),
 	Layer.provideMerge(Layer.merge(PostHogAnalyticsLive, EmailLive)),
 	Layer.provideMerge(DbLive),

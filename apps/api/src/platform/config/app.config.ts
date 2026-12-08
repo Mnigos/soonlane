@@ -68,6 +68,12 @@ export interface StoreReviewConfig {
 	readonly code: Redacted.Redacted
 }
 
+/** Stripe's API key and the signing secret of its webhook endpoint; unset, billing is not configured and every account is Pro. */
+export interface StripeConfig {
+	readonly secretKey: Redacted.Redacted
+	readonly webhookSecret: Redacted.Redacted
+}
+
 export class AppConfig extends Context.Service<
 	AppConfig,
 	{
@@ -100,6 +106,7 @@ export class AppConfig extends Context.Service<
 		readonly mobileMinimumVersion?: string
 		readonly todoist?: OAuthClientConfig
 		readonly linear?: OAuthClientConfig
+		readonly stripe?: StripeConfig
 	}
 >()('soonlane/AppConfig') {}
 
@@ -197,6 +204,39 @@ const storeReviewConfig = Config.all({
 	)
 )
 
+/** A Stripe secret that must start with one of `prefixes`, so a blank, swapped or publishable value stops the start instead of making every account free. */
+function stripeSecretConfig(name: string, prefixes: readonly string[]) {
+	return Config.schema(
+		Schema.Redacted(
+			Schema.String.check(
+				Schema.makeFilter(
+					value =>
+						prefixes.some(prefix => value.startsWith(prefix)) ||
+						`${name} must start with ${prefixes.join(' or ')}`
+				)
+			)
+		),
+		name
+	)
+}
+
+/** Both Stripe variables or neither, like an OAuth client: with one set, the start fails naming the other. */
+const stripeConfig = Config.all({
+	secretKey: Config.option(Config.Redacted('STRIPE_SECRET_KEY')),
+	webhookSecret: Config.option(Config.Redacted('STRIPE_WEBHOOK_SECRET')),
+}).pipe(
+	Config.flatMap(({ secretKey, webhookSecret }) =>
+		Option.isNone(secretKey) && Option.isNone(webhookSecret)
+			? Config.succeed(undefined)
+			: Config.all({
+					secretKey: stripeSecretConfig('STRIPE_SECRET_KEY', ['sk_', 'rk_']),
+					webhookSecret: stripeSecretConfig('STRIPE_WEBHOOK_SECRET', [
+						'whsec_',
+					]),
+				})
+	)
+)
+
 /** `code@mail.soonlane.com` or `Soonlane <code@mail.soonlane.com>`, the two shapes Resend and SMTP accept. */
 const SENDER_PATTERN =
 	/^(?:[^<>]+ <[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+>|[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+)$/u
@@ -253,7 +293,7 @@ const emailConfig = Config.all({
 	})
 )
 
-/** Every setting but `ALLOWED_EMAILS`, `AUTH_COOKIE_DOMAIN`, the PostHog keys, the Google, Todoist, Linear and store review pairs, the email group and the minimum app versions is required: a missing or malformed variable stops the start with its name, and so does a server with no way to sign in. */
+/** Every setting but `ALLOWED_EMAILS`, `AUTH_COOKIE_DOMAIN`, the PostHog keys, the Google, Todoist, Linear, store review and Stripe pairs, the email group and the minimum app versions is required: a missing or malformed variable stops the start with its name, and so does a server with no way to sign in. */
 const appConfig = Config.all({
 	port: Config.Port('PORT'),
 	environment: Config.NonEmptyString('APP_ENV'),
@@ -291,6 +331,7 @@ const appConfig = Config.all({
 	).pipe(Config.map(Option.getOrUndefined)),
 	todoist: oauthClientConfig('TODOIST_CLIENT_ID', 'TODOIST_CLIENT_SECRET'),
 	linear: oauthClientConfig('LINEAR_CLIENT_ID', 'LINEAR_CLIENT_SECRET'),
+	stripe: stripeConfig,
 	desktopMinimumVersion: minimumVersionConfig('DESKTOP_MINIMUM_VERSION'),
 	mobileMinimumVersion: minimumVersionConfig('MOBILE_MINIMUM_VERSION'),
 })

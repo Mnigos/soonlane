@@ -17,6 +17,8 @@ export const user = pgTable('user', {
 	email: text('email').notNull().unique(),
 	emailVerified: boolean('email_verified').notNull().default(false),
 	image: text('image'),
+	/** The Stripe plugin's: set at the user's first checkout, never at sign-up, so a free account sends Stripe nothing. */
+	stripeCustomerId: text('stripe_customer_id').unique(),
 	createdAt: timestamp('created_at').notNull().defaultNow(),
 	updatedAt: timestamp('updated_at').notNull().defaultNow(),
 })
