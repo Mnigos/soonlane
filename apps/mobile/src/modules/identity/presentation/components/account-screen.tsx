@@ -12,10 +12,11 @@ import { AnalyticsSwitch } from '@/modules/analytics/presentation/components/ana
 import { authClient } from '@/platform/auth/auth.client'
 import { COLORS, TEXT } from '@/tokens.gen'
 import { AccountActions } from './account-actions'
+import { PolicyLinks } from './policy-links'
 
 const APP_VERSION = Constants.expoConfig?.version
 
-/** Settings: who is signed in, the analytics answer, sign-out, account deletion (App Store guideline 5.1.1(v)), and the app's version. */
+/** Settings: who is signed in, the analytics answer, sign-out, account deletion (App Store guideline 5.1.1(v)), the policy links and the app's version. */
 export function AccountScreen() {
 	const { data: session } = authClient.useSession()
 
@@ -47,6 +48,8 @@ export function AccountScreen() {
 					{IS_ANALYTICS_ENABLED && <AnalyticsSwitch />}
 
 					<AccountActions account={user} />
+
+					<PolicyLinks />
 
 					{APP_VERSION && (
 						<Text style={styles.version}>Version {APP_VERSION}</Text>
