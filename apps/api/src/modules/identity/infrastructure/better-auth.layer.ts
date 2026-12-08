@@ -64,6 +64,10 @@ export const BetterAuthLive = Layer.effect(
 				send: async mail => {
 					Effect.runForkWith(context)(email.sendSignInCode(mail))
 				},
+				review: config.storeReview && {
+					email: config.storeReview.email,
+					code: Redacted.value(config.storeReview.code),
+				},
 			},
 			todoist: config.todoist && {
 				clientId: config.todoist.clientId,

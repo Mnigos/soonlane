@@ -142,6 +142,8 @@ export default defineRailway(ctx => {
 			TODOIST_CLIENT_SECRET: preserve(),
 			LINEAR_CLIENT_ID: preserve(),
 			LINEAR_CLIENT_SECRET: preserve(),
+			STORE_REVIEW_EMAIL: preserve(),
+			STORE_REVIEW_CODE: preserve(),
 		},
 	})
 
