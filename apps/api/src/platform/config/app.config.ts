@@ -1,4 +1,9 @@
-import { MIN_SECRET_LENGTH, parseAllowedEmails } from '@soonlane/auth'
+import {
+	EMAIL_CODE_LENGTH,
+	emailAddressSchema,
+	MIN_SECRET_LENGTH,
+	parseAllowedEmails,
+} from '@soonlane/auth'
 import { APP_VERSION_PATTERN } from '@soonlane/contracts'
 import {
 	Config,
@@ -57,6 +62,12 @@ export interface EmailConfig {
 	readonly transport: EmailTransport
 }
 
+/** The account store reviewers sign in with (Apple's App Review, Google Play's App access); the code is a standing secret, so the pair stays set only while a review needs it. */
+export interface StoreReviewConfig {
+	readonly email: string
+	readonly code: Redacted.Redacted
+}
+
 export class AppConfig extends Context.Service<
 	AppConfig,
 	{
@@ -77,6 +88,8 @@ export class AppConfig extends Context.Service<
 		readonly google?: OAuthClientConfig
 		/** Unset, nobody signs in with an email code, except in development, where the codes go to the log. */
 		readonly email?: EmailConfig
+		/** Unset, the review address gets a mailed code like any other. */
+		readonly storeReview?: StoreReviewConfig
 		readonly proxySecret: Redacted.Redacted
 		readonly posthogKey?: string
 		/** A PostHog personal API key with `person:write`; unset, deleting an account leaves its PostHog person. */
@@ -151,6 +164,39 @@ function oauthClientConfig(idName: string, secretName: string) {
 	)
 }
 
+const reviewEmailSchema = Schema.String.check(
+	Schema.makeFilter(
+		value =>
+			emailAddressSchema.safeParse(value).success ||
+			'STORE_REVIEW_EMAIL must be an email address'
+	)
+)
+const reviewCodeSchema = Schema.String.check(
+	Schema.makeFilter(
+		value =>
+			(value.length === EMAIL_CODE_LENGTH && /^\d+$/u.test(value)) ||
+			`STORE_REVIEW_CODE must be ${EMAIL_CODE_LENGTH} digits, the only codes the apps accept`
+	)
+)
+
+/** Both variables or neither, as with an OAuth client: with one set, the other is read as required, so the start fails naming it. */
+const storeReviewConfig = Config.all({
+	email: Config.option(Config.NonEmptyString('STORE_REVIEW_EMAIL')),
+	code: Config.option(Config.Redacted('STORE_REVIEW_CODE')),
+}).pipe(
+	Config.flatMap(({ email, code }) =>
+		Option.isNone(email) && Option.isNone(code)
+			? Config.succeed(undefined)
+			: Config.all({
+					email: Config.schema(reviewEmailSchema, 'STORE_REVIEW_EMAIL'),
+					code: Config.schema(
+						Schema.Redacted(reviewCodeSchema),
+						'STORE_REVIEW_CODE'
+					),
+				})
+	)
+)
+
 /** `code@mail.soonlane.com` or `Soonlane <code@mail.soonlane.com>`, the two shapes Resend and SMTP accept. */
 const SENDER_PATTERN =
 	/^(?:[^<>]+ <[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+>|[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+)$/u
@@ -207,7 +253,7 @@ const emailConfig = Config.all({
 	})
 )
 
-/** Every setting but `ALLOWED_EMAILS`, `AUTH_COOKIE_DOMAIN`, the PostHog keys, the Google, Todoist and Linear pairs, the email group and the minimum app versions is required: a missing or malformed variable stops the start with its name, and so does a server with no way to sign in. */
+/** Every setting but `ALLOWED_EMAILS`, `AUTH_COOKIE_DOMAIN`, the PostHog keys, the Google, Todoist, Linear and store review pairs, the email group and the minimum app versions is required: a missing or malformed variable stops the start with its name, and so does a server with no way to sign in. */
 const appConfig = Config.all({
 	port: Config.Port('PORT'),
 	environment: Config.NonEmptyString('APP_ENV'),
@@ -235,6 +281,7 @@ const appConfig = Config.all({
 	),
 	google: oauthClientConfig('GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'),
 	email: emailConfig,
+	storeReview: storeReviewConfig,
 	proxySecret: Config.Redacted('API_PROXY_SECRET'),
 	posthogKey: Config.option(Config.NonEmptyString('POSTHOG_KEY')).pipe(
 		Config.map(Option.getOrUndefined)
@@ -271,13 +318,18 @@ const signInConfig = appConfig.pipe(
 					},
 				}
 	),
-	Config.flatMap(config =>
-		config.google || config.email
-			? Config.succeed(config)
-			: configFailure(
-					'Set up a way to sign in: GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, or EMAIL_FROM with RESEND_API_KEY or SMTP_URL'
-				)
-	)
+	Config.flatMap(config => {
+		if (!config.google && !config.email)
+			return configFailure(
+				'Set up a way to sign in: GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, or EMAIL_FROM with RESEND_API_KEY or SMTP_URL'
+			)
+		if (config.storeReview && !config.email)
+			return configFailure(
+				'STORE_REVIEW_EMAIL and STORE_REVIEW_CODE need email sign-in: set EMAIL_FROM with RESEND_API_KEY or SMTP_URL'
+			)
+
+		return Config.succeed(config)
+	})
 )
 
 export const AppConfigLive = Layer.effect(

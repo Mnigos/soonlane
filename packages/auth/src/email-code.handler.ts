@@ -7,6 +7,7 @@ import { sql } from 'drizzle-orm'
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres'
 import { z } from 'zod'
 import { normalizeEmail } from './auth-policy.helper'
+import { emailAddressSchema } from './email-address.schema'
 import {
 	EMAIL_CODE_LENGTH,
 	EMAIL_CODE_SEND_PATH,
@@ -22,9 +23,17 @@ export interface SignInCodeMail {
 	code: string
 }
 
+/** The account store reviewers sign in with: this address always gets this code, stored and checked like a mailed one, and no mail goes out for it. */
+export interface ReviewAccount {
+	email: string
+	code: string
+}
+
 export interface EmailCodeOptions {
 	/** Hands the mail over and returns without waiting for delivery, so the answer takes as long whether or not a mail goes out; it never rejects, and a failed send is the caller's to log. */
 	send: (mail: SignInCodeMail) => Promise<void>
+	/** Unset, every address gets a mailed random code. */
+	review?: ReviewAccount
 }
 
 interface EmailCodeContext {
@@ -59,14 +68,9 @@ const CODE_ERRORS = new Set<unknown>([
 	'TOO_MANY_ATTEMPTS',
 ])
 
-/** RFC 5321's limit on an address's length. */
-const MAX_EMAIL_LENGTH = 254
 /** `oauth_query` is the signed authorization request the browser client adds on the login page an agent sent the user to; the OAuth provider resumes it after the sign-in. */
 const sendBodySchema = z.strictObject({
-	email: z
-		.string()
-		.transform(normalizeEmail)
-		.pipe(z.email().max(MAX_EMAIL_LENGTH)),
+	email: emailAddressSchema,
 	type: z.literal('sign-in'),
 	oauth_query: z.string().optional(),
 })
@@ -138,8 +142,8 @@ function invalidBody(message: string) {
 	return new APIError('BAD_REQUEST', { message })
 }
 
-/** Guards Better Auth's emailOTP endpoints: exact bodies, normalized addresses and a cap per address; a code that does not work gets one answer, and the sign-in answer carries no session token, which the cookie already holds. */
-function emailCodeGuard(context: EmailCodeContext) {
+/** Guards Better Auth's emailOTP endpoints: exact bodies, normalized addresses and a cap per address; a code that does not work gets one answer, and the sign-in answer carries no session token, which the cookie already holds. The review address's stored code is dropped before each send, so a rotated review code takes effect at the next send instead of the plugin reusing the old one. */
+function emailCodeGuard(context: EmailCodeContext, reviewEmail?: string) {
 	return {
 		id: 'email-code-guard',
 		hooks: {
@@ -160,6 +164,11 @@ function emailCodeGuard(context: EmailCodeContext) {
 								message:
 									'Too many code requests for this address. Try again later.',
 							})
+						// The emailOTP plugin's identifier for a sign-in code (`toOTPIdentifier`, not exported).
+						if (email === reviewEmail)
+							await ctx.context.internalAdapter.deleteVerificationByIdentifier(
+								`sign-in-otp-${email}`
+							)
 
 						return { context: { body: { email, type: 'sign-in' } } }
 					}),
@@ -221,17 +230,23 @@ function emailCodeGuard(context: EmailCodeContext) {
  * resend within that time mails the same code and keeps its three attempts.
  */
 export function emailCodeSignIn(context: EmailCodeContext) {
+	const { review } = context.emailCode
+	const reviewEmail = review && normalizeEmail(review.email)
+
 	return [
-		emailCodeGuard(context),
+		emailCodeGuard(context, reviewEmail),
 		emailOTP({
 			otpLength: EMAIL_CODE_LENGTH,
 			expiresIn: EMAIL_CODE_TTL_S,
 			allowedAttempts: ATTEMPTS_PER_CODE,
 			storeOTP: 'encrypted',
 			resendStrategy: 'reuse',
+			// Undefined makes the plugin generate its random code.
+			generateOTP: ({ email, type }) =>
+				type === 'sign-in' && email === reviewEmail ? review?.code : undefined,
 			// Decided here, after the plugin stored the code, so a stranger costs the same work as anyone and the answer cannot tell them apart.
 			sendVerificationOTP: async ({ email, otp }, ctx) => {
-				if (!(await isStranger(context, ctx, email)))
+				if (!(await isStranger(context, ctx, email)) && email !== reviewEmail)
 					await context.emailCode.send({ to: email, code: otp })
 			},
 		}),
