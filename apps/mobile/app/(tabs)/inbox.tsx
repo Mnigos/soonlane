@@ -1,10 +1,8 @@
-import { PlaceholderScreen } from '@/modules/shell/presentation/components/placeholder-screen'
+import { useToday } from '@soonlane/app/tasks/hooks/use-today'
+import { InboxScreen } from '@/modules/tasks/presentation/components/inbox-screen'
 
 export default function InboxRoute() {
-	return (
-		<PlaceholderScreen
-			title="Inbox"
-			description="Tasks without a date will appear here."
-		/>
-	)
+	const today = useToday()
+
+	return today && <InboxScreen today={today} />
 }

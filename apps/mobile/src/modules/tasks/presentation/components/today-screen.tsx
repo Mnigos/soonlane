@@ -6,13 +6,14 @@ import {
 	formatWeekday,
 	getDayHeading,
 } from '@soonlane/domain'
+import { getInboxSections } from '../inbox-section.helper'
 import { TaskSectionList } from './task-section-list'
 
 interface TodayScreenProps {
 	today: CalendarDate
 }
 
-/** The web's Today without its Inbox and Completed sections: Overdue, then the tasks due today. */
+/** The web's Today without its Completed section: the Inbox, Overdue, then the tasks due today. */
 export function TodayScreen({ today }: Readonly<TodayScreenProps>) {
 	const { data, isPending, isError } = useTasksQuery(getTodayListInput(today))
 
@@ -20,6 +21,7 @@ export function TodayScreen({ today }: Readonly<TodayScreenProps>) {
 		<TaskSectionList
 			isError={isError}
 			sections={[
+				...getInboxSections(data?.undated),
 				{
 					key: 'overdue',
 					heading: 'Overdue',
@@ -33,7 +35,7 @@ export function TodayScreen({ today }: Readonly<TodayScreenProps>) {
 					heading: getDayHeading(today, today),
 					isMuted: false,
 					isLoading: isPending,
-					addDate: today,
+					addTask: { dueDate: today },
 					data: data?.scheduled ?? [],
 				},
 			]}
