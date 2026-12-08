@@ -27,6 +27,9 @@ jobs:
     if: github.repository == 'Mnigos/soonlane'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    # Railway skips a deploy when any check suite on the pushed commit failed, so on a push, here or through a merged
+    # release PR's Release run (a called workflow sees its caller's event), a failed image leaves the run green.
+    continue-on-error: ${{ github.event_name == 'push' }}
     permissions:
       contents: read
       packages: write
@@ -83,3 +86,10 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           build-args: APP_COMMIT=${{ steps.commit.outputs.sha }}
+      - name: Report the failure
+        if: failure() && github.event_name == 'push'
+        run: |
+          echo "::error::The $APP image was not published. The run stays green so Railway still deploys this push; rerun this job."
+          echo "**The $APP image was not published.** The run stays green so Railway still deploys this push; rerun this job." >> "$GITHUB_STEP_SUMMARY"
+        env:
+          APP: ${{ matrix.app }}
