@@ -5,8 +5,8 @@ import { showToast } from '../toast.client'
 import { UPDATE_COPY } from '../update-copy.constants'
 import { OutlineButton } from './outline-button'
 
-/** TestFlight is the only way to install Soonlane on an iPhone until the App Store release; Android has no store yet. */
-const TESTFLIGHT_URL = 'itms-beta://'
+/** The app's App Store page (Apple ID in `eas.json`); Android has no store yet. */
+const APP_STORE_URL = 'itms-apps://apps.apple.com/app/id6836829840'
 
 /** Shown instead of every screen when the API no longer serves this version of the app. */
 export function UpdateRequiredScreen() {
@@ -21,12 +21,12 @@ export function UpdateRequiredScreen() {
 			{Platform.OS === 'ios' && (
 				<OutlineButton
 					onPress={() =>
-						void Linking.openURL(TESTFLIGHT_URL).catch(() =>
+						void Linking.openURL(APP_STORE_URL).catch(() =>
 							showToast(UPDATE_COPY.openFailed)
 						)
 					}
 				>
-					{UPDATE_COPY.openTestFlight}
+					{UPDATE_COPY.openAppStore}
 				</OutlineButton>
 			)}
 		</SafeAreaView>
