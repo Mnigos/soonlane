@@ -373,6 +373,7 @@ export const TasksServiceLive = Layer.effect(
 					amount,
 					loggedAt,
 					advance: getAdvance(task, seen),
+					seenDueDate: seen.dueDate,
 				})
 			)
 		})

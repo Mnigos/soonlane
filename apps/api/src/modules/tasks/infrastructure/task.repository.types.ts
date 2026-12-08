@@ -91,4 +91,6 @@ export interface ProgressLog extends TaskKey {
 	amount: number
 	loggedAt: Date
 	advance?: Omit<DueDateAdvance, keyof TaskKey>
+	/** The due date the caller saw; a repeating task no longer due then takes nothing from this log. */
+	seenDueDate?: CalendarDate
 }

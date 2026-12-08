@@ -4,10 +4,13 @@ import type { Database } from '@/platform/db/db.layer'
 import { ownedBy } from './owned-tasks.query'
 import type { ProgressLog } from './task.repository.types'
 
-/** One statement on the row locked as `before`: concurrent logs never lose an increment and `logged` is what this log applied. */
+/**
+ * One statement on the row locked as `before`: concurrent logs never lose an increment and `logged` is what this log applied.
+ * A repeating task that has left `seenDueDate` takes 0, so a retried or doubled log cannot fill its next occurrence.
+ */
 export async function updateProgress(
 	database: Pick<Database, '$with' | 'select' | 'with'>,
-	{ ownerId, id, amount, loggedAt, advance }: ProgressLog
+	{ ownerId, id, amount, loggedAt, advance, seenDueDate }: ProgressLog
 ) {
 	const before = database.$with('before').as(
 		database
@@ -15,13 +18,19 @@ export async function updateProgress(
 				id: task.id,
 				progress: task.goalProgress,
 				dueDate: task.dueDate,
+				repeatUnit: task.repeatUnit,
 				completedAt: task.completedAt,
 			})
 			.from(task)
 			.where(and(ownedBy(ownerId), eq(task.id, id), isNotNull(task.goalTarget)))
 			.for('update')
 	)
-	const progress = sql<number>`least(greatest(${before.progress} + ${amount}, 0), ${task.goalTarget})`
+	// From `before`, not `task`: RETURNING reads `task` after the update, where an advanced due date would turn `logged` into 0.
+	const applied =
+		seenDueDate === undefined
+			? amount
+			: sql<number>`case when ${isNotNull(before.repeatUnit)} and ${before.dueDate} is distinct from ${seenDueDate} then 0 else ${amount} end`
+	const progress = sql<number>`least(greatest(${before.progress} + ${applied}, 0), ${task.goalTarget})`
 	const advances =
 		advance &&
 		sql`${progress} >= ${task.goalTarget} and ${task.dueDate} = ${advance.from} and ${isNotNull(task.repeatUnit)} and ${isNull(task.completedAt)}`

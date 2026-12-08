@@ -69,7 +69,7 @@ const seenDueDateField = completeTaskInputSchema.shape.dueDate.describe(
 	'The due date the task showed when you read it, YYYY-MM-DD. For a repeating task it keeps a second call from moving the task on twice, so a retry is safe; leave it out for a task without a due date.'
 )
 const loggedDueDateField = logProgressInputSchema.shape.dueDate.describe(
-	'The due date the task showed when you read it, YYYY-MM-DD; a repeating task moves on only while it is still due then. It does not make a repeated call safe: every call adds, also to the next occurrence. Leave it out for a task without a due date.'
+	'The due date the task showed when you read it, YYYY-MM-DD. A repeating task that is no longer due then takes nothing, so a repeated call cannot add to its next occurrence; while the task is still due then, every call adds. Leave it out for a task without a due date.'
 )
 const labelIdField = taskLabelInputSchema.shape.labelId.describe(
 	"The label's id, from list_labels."
