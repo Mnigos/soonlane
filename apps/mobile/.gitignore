@@ -7,3 +7,5 @@ expo-env.d.ts
 /android
 # App Store Connect API key, written by the Mobile workflow from a secret
 asc-api-key.p8
+# Google Play service account key, written by the Mobile workflow from a secret
+play-service-account.json
