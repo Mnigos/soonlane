@@ -1,20 +1,29 @@
 name: Mobile
 
-# Only by hand: each run is an EAS build and a TestFlight upload (docs/release.md#mobile).
+# Only by hand, one platform per run: each run is an EAS build and a store upload (docs/release.md#mobile).
 on:
   workflow_dispatch:
+    inputs:
+      platform:
+        description: The app to build and submit (iOS to TestFlight, Android to Play internal testing)
+        type: choice
+        required: true
+        options:
+          - ios
+          - android
 
 permissions:
   contents: read
 
-# One store build at a time; a running one is never canceled.
+# One store build per platform at a time; a running one is never canceled.
 concurrency:
-  group: mobile-ios
+  group: mobile-${{ inputs.platform }}
   cancel-in-progress: false
 
 jobs:
   testflight:
     name: Build for iOS and submit to TestFlight
+    if: inputs.platform == 'ios'
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     defaults:
@@ -41,3 +50,37 @@ jobs:
           ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
       - name: Build and submit
         run: bunx eas-cli@27.7.2 build --platform ios --profile production --non-interactive --auto-submit
+
+  play:
+    name: Build for Android and submit to Play internal testing
+    if: inputs.platform == 'android'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: apps/mobile
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - name: Install
+        run: bun install --frozen-lockfile
+        working-directory: .
+      # eas.json's Android submit profile reads the service account key from this file; EAS uploads it with the submission.
+      # eas-cli checks the key only after it has started the build, so the same check runs here first, before a build is paid for.
+      - name: Write the Google Play service account key
+        run: |
+          if [ -z "$PLAY_SERVICE_ACCOUNT_JSON" ]; then echo "::error::The secret PLAY_SERVICE_ACCOUNT_JSON is not set (docs/release.md#mobile)"; exit 1; fi
+          printf '%s\n' "$PLAY_SERVICE_ACCOUNT_JSON" > play-service-account.json
+          if ! jq -e '.type == "service_account" and (.client_email | type == "string" and length > 0) and (.private_key | type == "string" and length > 0)' play-service-account.json > /dev/null 2>&1; then
+            echo "::error::The secret PLAY_SERVICE_ACCOUNT_JSON is not a Google service account JSON key (docs/release.md#mobile)"; exit 1
+          fi
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+      - name: Build and submit
+        run: bunx eas-cli@27.7.2 build --platform android --profile production --non-interactive --auto-submit
