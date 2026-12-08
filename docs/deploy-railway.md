@@ -48,6 +48,7 @@ The `api` service:
 | `TODOIST_CLIENT_ID`, `TODOIST_CLIENT_SECRET` | optional, both or neither: the Todoist app for Import from Todoist | the same app |
 | `LINEAR_CLIENT_ID`, `LINEAR_CLIENT_SECRET` | optional, both or neither: the public Linear app for Connect Linear in the user menu | the same app |
 | `STORE_REVIEW_EMAIL`, `STORE_REVIEW_CODE` | optional, both or neither: the review account's address and its fixed six-digit code (secret); needs email codes. See Review account | unset |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | optional, both or neither: the live mode secret key and the webhook endpoint's signing secret ([Stripe](#stripe)); unset, billing is not configured and every account is Pro | a sandbox's key and its own endpoint's secret |
 
 `.railway/railway.ts` sets the plain values and marks the secrets `preserve()`, so an apply keeps what was entered by hand. `TRUSTED_ORIGINS` is a comma-separated list of exact origins that may call `/api/auth` and `/api/rpc` from the browser (CORS with credentials) and that sign-in may return to; any other `Origin` gets 403. `API_URL` is the API's public origin: Better Auth's base URL (Google returns to `<API_URL>/api/auth/callback/google`) and the host of calendar links. `APP_URL` is the app's origin: Better Auth sends its errors to `<APP_URL>/login`, and the feed's events link to `<APP_URL>/`. Only the app's origin is trusted; the landing sends nothing to the API but PostHog's requests to `/ingest`, which answers CORS without credentials for `APP_URL` and `LANDING_URL` only. `AUTH_COOKIE_PREFIX` names every cookie and must equal the web build's `VITE_AUTH_COOKIE_PREFIX`; `AUTH_COOKIE_DOMAIN` is the domain the cookies cover, so the web app's host receives them. Production's cookies cover `soonlane.com`, so the browser sends them to the staging hosts too: the staging API receives a production session token on every browser call from someone signed in to production. Staging's Better Auth ignores them, because its prefix and its `AUTH_SECRET` differ, and its web server forwards only `soonlane-staging.*` cookies, but only during server rendering; nothing filters the browser's direct calls. Code deployed to staging could copy that token, so staging runs only trusted refs, and the API never logs the cookie header. The commit comes from `RAILWAY_GIT_COMMIT_SHA` on GitHub deploys. `railway up` uploads no git metadata, so the staging workflow writes `APP_COMMIT=<sha>` to `apps/api/commit.env` (gitignored, kept in the upload by `.railwayignore`) and the build inlines it into the bundle, ignoring any `APP_COMMIT` variable, so the commit always belongs to the uploaded code. The API refuses to start when a variable is missing or malformed and names it in the log.
 
@@ -103,6 +104,22 @@ bun run dev
 One public Linear OAuth app (Settings, API, OAuth applications, with Public on so accounts outside our workspace can connect) serves production, staging and localhost. Its callback URLs are `https://api.soonlane.com/api/auth/callback/linear`, `https://api.staging.soonlane.com/api/auth/callback/linear` and `http://localhost:4000/api/auth/callback/linear`; webhooks and client credentials stay off. Its client ID and secret go to `LINEAR_CLIENT_ID` and `LINEAR_CLIENT_SECRET` on `api` in each environment (both `preserve()`), and locally to `apps/api/.env.local`. Without them the user menu shows no Linear item.
 
 Signed-in screenshots without Google: `bun run --cwd apps/api dev:session` upserts "Sample User" (`sample@soonlane.test`) with a session in the development database and prints the session cookie; send that cookie to the dev server. `dev:session --delete` removes the user with its sessions and tasks; the script refuses `APP_ENV=production` and `NODE_ENV=production`, and it refuses any database that is not on `localhost`, `127.0.0.1` or `::1`.
+
+### Stripe
+
+Stripe sells Pro through Managed Payments ([ADR 0022](decisions/0022-pro-plan-sold-through-stripe-managed-payments.md)). Production uses the live account, staging and localhost a sandbox of it. Without `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` on `api` billing is not configured: every account is Pro and no upgrade UI shows, and that is the state until the steps below are done. The API refuses to start with only one of the two. A self-hosted copy never sets them (`self-host/compose.yaml` has neither).
+
+The webhook endpoint and the checkout are not wired yet (SOON-94, second PR). Leave both variables unset until that PR is deployed: with keys and no webhook, every account reads as free.
+
+Once it is, in each Stripe account (the sandbox for staging, live mode for production):
+
+1. Settings, Managed Payments: turn it on, and keep the support address in Business details monitored.
+2. Product catalog: one product, Soonlane Pro, tax code `txcd_10103000`, with two prices in USD and tax behavior exclusive: $5 a month with lookup key `pro_monthly`, and $48 a year with lookup key `pro_yearly`.
+3. Developers, Webhooks: an endpoint at `https://api.soonlane.com/api/auth/stripe/webhook` (staging: `https://api.staging.soonlane.com/api/auth/stripe/webhook`) on API version `2025-03-31.basil` or later, sending `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated` and `customer.subscription.deleted`. Its signing secret goes to `STRIPE_WEBHOOK_SECRET`.
+4. Developers, API keys: the secret key goes to `STRIPE_SECRET_KEY` on `api` (both variables are `preserve()`), then redeploy `api`.
+5. Signed in to the app, check that `identity.me` now returns `"plan":"free"` for an account that never bought Pro.
+
+Locally, put a sandbox's pair in `apps/api/.env.local` and forward webhooks with `stripe listen --forward-to localhost:4000/api/auth/stripe/webhook`, whose printed secret is the local `STRIPE_WEBHOOK_SECRET`.
 
 ### Google OAuth
 

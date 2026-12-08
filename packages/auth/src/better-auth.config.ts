@@ -7,6 +7,7 @@ import { symmetricDecrypt } from 'better-auth/crypto'
 import { bearer } from 'better-auth/plugins'
 import {
 	GOOGLE_AUTH_TIME_CLAIMS,
+	prepareUserDeletion,
 	refuseStaleDeletion,
 } from './account-deletion.handler'
 import { androidSignIn } from './android-sign-in.handler'
@@ -215,7 +216,8 @@ export function createAuth(options: CreateAuthOptions) {
 			deleteUser: {
 				enabled: true,
 				// Not the user delete database hook: Better Auth deletes the sessions and accounts before that one runs.
-				beforeDelete: async ({ id }) => await options.events.userDeleting(id),
+				beforeDelete: async ({ id }) =>
+					await prepareUserDeletion(options.events, id),
 			},
 			validateUserInfo: refuseUnvouchedGoogleLink(Boolean(options.emailCode)),
 		},

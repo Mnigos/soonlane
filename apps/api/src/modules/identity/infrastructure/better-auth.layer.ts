@@ -1,5 +1,9 @@
 import { hasAnalyticsConsent } from '@soonlane/analytics'
-import { MOBILE_APP, MOBILE_APP_HEADER } from '@soonlane/auth'
+import {
+	MOBILE_APP,
+	MOBILE_APP_HEADER,
+	ProNotCancelledError,
+} from '@soonlane/auth'
 import {
 	type AuthLogLevel,
 	createAuth,
@@ -15,6 +19,7 @@ import {
 } from '@/modules/analytics/application/analytics.port'
 import { AnalyticsService } from '@/modules/analytics/application/analytics.service'
 import { toErrorName } from '@/modules/analytics/domain/error-name.helper'
+import { BillingService } from '@/modules/billing/application/billing.service'
 import { Email } from '@/modules/email/application/email.port'
 import { AppConfig } from '@/platform/config/app.config'
 import { findDriverErrorCode } from '@/platform/db/db.errors'
@@ -44,6 +49,7 @@ export const BetterAuthLive = Layer.effect(
 		const db = yield* Db
 		const analytics = yield* Analytics
 		const analyticsService = yield* AnalyticsService
+		const billing = yield* BillingService
 		const email = yield* Email
 		const context = yield* Effect.context()
 		const auth = createAuth({
@@ -97,14 +103,30 @@ export const BetterAuthLive = Layer.effect(
 							.capture(userIdSchema.parse(userId), 'user_signed_in', { method })
 							.pipe(withRequestConsent(config.cookiePrefix, headers))
 					),
+				// Stripe last: a refusal there keeps the account, and the sweep drops the person deletion of an account that stayed.
 				userDeleting: async userId =>
 					await Effect.runPromiseWith(context)(
-						analyticsService
-							.schedulePersonDeletion(userIdSchema.parse(userId))
-							.pipe(
-								// Only the name: driver errors embed SQL parameters, and Better Auth logs what a hook throws.
-								Effect.mapError(error => new Error(error._tag))
+						Effect.gen(function* () {
+							const ownerId = userIdSchema.parse(userId)
+
+							yield* analyticsService.schedulePersonDeletion(ownerId)
+							yield* billing.deleteCustomer(ownerId)
+						}).pipe(
+							Effect.tapError(error =>
+								error._tag === 'PaymentProviderFailed'
+									? Effect.logWarning(
+											'Account deletion refused: the Stripe customer was not deleted',
+											error.reason
+										)
+									: Effect.void
+							),
+							// Only the name: driver errors embed SQL parameters, and Better Auth logs what a hook throws.
+							Effect.mapError(error =>
+								error._tag === 'PaymentProviderFailed'
+									? new ProNotCancelledError()
+									: new Error(error._tag)
 							)
+						)
 					),
 			},
 		})

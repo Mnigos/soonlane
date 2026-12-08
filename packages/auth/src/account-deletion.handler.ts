@@ -3,7 +3,8 @@ import { APIError, getSessionFromCtx } from 'better-auth/api'
 import type { bearer } from 'better-auth/plugins'
 import { z } from 'zod'
 import { GOOGLE_LOGIN_NOT_RENEWED } from './account-deletion.constants'
-import type { AuthLogger, AuthLogLevel } from './create-auth.types'
+import { ProNotCancelledError } from './account-deletion.errors'
+import type { AuthEvents, AuthLogger, AuthLogLevel } from './create-auth.types'
 import type { ReauthMethod } from './email-code.constants'
 import { isFreshEmailCode } from './email-code.handler'
 import { parseJson } from './utils/json.util'
@@ -179,4 +180,19 @@ export async function refuseStaleDeletion(
 		reason: refusal.reason,
 		reauth,
 	})
+}
+
+/** `beforeDelete`: runs the app's deletion step and answers its `ProNotCancelledError` as a 503 with its code and message, so the dialog can show it. */
+export async function prepareUserDeletion(events: AuthEvents, userId: string) {
+	try {
+		await events.userDeleting(userId)
+	} catch (error) {
+		if (error instanceof ProNotCancelledError)
+			throw new APIError('SERVICE_UNAVAILABLE', {
+				code: error.code,
+				message: error.message,
+			})
+
+		throw error
+	}
 }

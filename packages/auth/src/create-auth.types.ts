@@ -22,7 +22,7 @@ export interface AuthEvents {
 		method: SignInMethod,
 		headers?: Headers
 	) => Promise<void>
-	/** Runs when `/delete-user` has passed its checks, before anything of the user is deleted; a rejection keeps the account whole. */
+	/** Runs when `/delete-user` has passed its checks, before anything of the user is deleted; a rejection keeps the account whole, and a `ProNotCancelledError` one tells the user why. */
 	userDeleting: (userId: string) => Promise<void>
 }
 
