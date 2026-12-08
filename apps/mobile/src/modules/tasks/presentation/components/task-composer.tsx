@@ -36,7 +36,8 @@ import { LabelPicker } from './label-picker'
 import { TitleInput } from './title-input'
 
 interface TaskComposerProps {
-	defaultDueDate: CalendarDate
+	/** Left out for a task that starts in the Inbox. */
+	defaultDueDate?: CalendarDate
 	defaultLabels?: Label[]
 	/** A project's view puts its tasks in that project; the phone has no project chip to change it. */
 	defaultProject?: Project

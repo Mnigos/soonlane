@@ -33,8 +33,7 @@ export interface TaskSection {
 	isCompleted?: boolean
 	/** Shown once loaded without tasks, like Overdue's "Nothing overdue." */
 	emptyText?: string
-	/** Adds the web's "+ Add task" row, whose composer starts due this day. */
-	addDate?: CalendarDate
+	addTask?: AddTask
 	data: Task[]
 }
 
@@ -42,13 +41,19 @@ export interface TaskSection {
 interface TaskListFooter {
 	isLoading: boolean
 	note?: string
-	addDate?: CalendarDate
+	addTask?: AddTask
 }
 
 export type ComposerPreset = Pick<
 	ComponentProps<typeof TaskComposer>,
 	'defaultLabels' | 'defaultProject' | 'source'
 >
+
+/** The web's "+ Add task" row: its composer starts due this day, or without a date when there is none, and counts under its own source when it has one. */
+export interface AddTask {
+	dueDate?: CalendarDate
+	source?: ComposerPreset['source']
+}
 
 interface TaskSectionListProps {
 	title: string
@@ -64,6 +69,11 @@ interface TaskSectionListProps {
 }
 
 const DAY_ROW_COMPOSER: ComposerPreset = { source: 'day_row' }
+
+/** The web counts opening and cancelling only for a day's composer and the Inbox section's. */
+function isCounted(source: ComposerPreset['source']) {
+	return source === 'day_row' || source === 'inbox_section'
+}
 
 function LoadingRow() {
 	return (
@@ -91,10 +101,9 @@ export function TaskSectionList({
 	const { completeTask } = useCompleteTask(today)
 	const { reopenTask, isCompleting } = useReopenTask(today)
 	const [isRefreshing, setIsRefreshing] = useState(false)
-	const [composerDate, setComposerDate] = useState<CalendarDate>()
-	// The web counts opening and cancelling only for a day's composer.
-	const isDayRow = composer.source === 'day_row'
-	const footerAddDate = footer?.addDate
+	const [composing, setComposing] = useState<AddTask>()
+	const composingSource = composing && (composing.source ?? composer.source)
+	const footerAddTask = footer?.addTask
 
 	async function refresh() {
 		setIsRefreshing(true)
@@ -102,14 +111,17 @@ export function TaskSectionList({
 		setIsRefreshing(false)
 	}
 
-	function openComposer(date: CalendarDate) {
-		if (isDayRow) capture('composer_opened', { source: composer.source })
-		setComposerDate(date)
+	function openComposer(addTask: AddTask) {
+		const source = addTask.source ?? composer.source
+
+		if (isCounted(source)) capture('composer_opened', { source })
+		setComposing(addTask)
 	}
 
 	function cancelComposer() {
-		if (isDayRow) capture('composer_cancelled', { source: composer.source })
-		setComposerDate(undefined)
+		if (composingSource && isCounted(composingSource))
+			capture('composer_cancelled', { source: composingSource })
+		setComposing(undefined)
 	}
 
 	return (
@@ -129,8 +141,8 @@ export function TaskSectionList({
 								footer.note && <Text style={styles.note}>{footer.note}</Text>
 							)}
 
-							{footerAddDate && (
-								<AddTaskRow onPress={() => openComposer(footerAddDate)} />
+							{footerAddTask && (
+								<AddTaskRow onPress={() => openComposer(footerAddTask)} />
 							)}
 						</View>
 					)
@@ -182,7 +194,7 @@ export function TaskSectionList({
 				}
 				renderSectionFooter={({ section }) => {
 					if (section.isLoading) return <LoadingRow />
-					const { addDate } = section
+					const { addTask } = section
 
 					return (
 						<>
@@ -190,7 +202,7 @@ export function TaskSectionList({
 								<Text style={styles.empty}>{section.emptyText}</Text>
 							)}
 
-							{addDate && <AddTaskRow onPress={() => openComposer(addDate)} />}
+							{addTask && <AddTaskRow onPress={() => openComposer(addTask)} />}
 						</>
 					)
 				}}
@@ -211,11 +223,12 @@ export function TaskSectionList({
 				sections={sections}
 			/>
 
-			{composerDate && (
+			{composing && composingSource && (
 				<TaskComposer
 					{...composer}
-					defaultDueDate={composerDate}
+					defaultDueDate={composing.dueDate}
 					onClose={cancelComposer}
+					source={composingSource}
 					today={today}
 				/>
 			)}

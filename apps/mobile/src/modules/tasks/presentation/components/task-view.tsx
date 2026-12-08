@@ -61,7 +61,7 @@ export function TaskView({
 			footer={{
 				isLoading: isPending,
 				note: data && sections.length === 0 ? emptyNote : undefined,
-				addDate: today,
+				addTask: { dueDate: today },
 			}}
 			isError={isError}
 			sections={sections}

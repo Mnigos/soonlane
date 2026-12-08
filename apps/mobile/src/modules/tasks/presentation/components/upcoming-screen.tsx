@@ -11,13 +11,14 @@ import {
 } from '@soonlane/domain'
 import { useQueries } from '@tanstack/react-query'
 import { useState } from 'react'
+import { getInboxSections } from '../inbox-section.helper'
 import { TaskSectionList } from './task-section-list'
 
 interface UpcomingScreenProps {
 	today: CalendarDate
 }
 
-/** Every day from today, loaded in the web's ranges with the same query keys, so a range the web would share is shared here too. */
+/** The Inbox, then every day from today, loaded in the web's ranges with the same query keys, so a range the web would share is shared here too. */
 export function UpcomingScreen({ today }: Readonly<UpcomingScreenProps>) {
 	const [weekCount, setWeekCount] = useState(UPCOMING_WEEK_COUNT)
 	const ranges = getUpcomingRanges(today, weekCount)
@@ -44,16 +45,20 @@ export function UpcomingScreen({ today }: Readonly<UpcomingScreenProps>) {
 		<TaskSectionList
 			isError={isError}
 			onEndReached={isLastRangeLoaded ? loadMore : undefined}
-			sections={ranges.flatMap(({ from, to }, index) =>
-				getDaysThrough(from, to).map(date => ({
-					key: date,
-					heading: getDayHeading(date, today),
-					isMuted: date !== today,
-					isLoading: rangeQueries[index]?.isPending ?? true,
-					addDate: date,
-					data: tasksByDay.get(date) ?? [],
-				}))
-			)}
+			sections={[
+				// Every range brings the undated tasks; the web reads them from the first.
+				...getInboxSections(rangeQueries[0]?.data?.undated),
+				...ranges.flatMap(({ from, to }, index) =>
+					getDaysThrough(from, to).map(date => ({
+						key: date,
+						heading: getDayHeading(date, today),
+						isMuted: date !== today,
+						isLoading: rangeQueries[index]?.isPending ?? true,
+						addTask: { dueDate: date },
+						data: tasksByDay.get(date) ?? [],
+					}))
+				),
+			]}
 			title="Upcoming"
 			today={today}
 		/>
