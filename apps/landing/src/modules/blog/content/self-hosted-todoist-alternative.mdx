@@ -35,10 +35,10 @@ The code is on [GitHub](https://github.com/Mnigos/soonlane) under AGPL-3.0. You 
 Soonlane runs as four containers. One Docker Compose file starts Postgres, the API, the web app, and a Caddy proxy that serves the API and web app on a single address. Published images support `amd64` and `arm64`. The API updates the database tables each time it starts.
 
 - **Docker with Compose.** Any machine that runs Docker works, including a home server.
-- **A Google OAuth client.** Soonlane itself signs in with Google or a six-digit email code, but the self-host Docker Compose setup wires up only Google sign-in for now. You create a client in Google Cloud and add your callback URL as its redirect.
-- **HTTPS for anything except localhost.** Google accepts a plain `http` redirect only on `localhost`. Opening your instance from other devices requires HTTPS in front of it from a reverse proxy or a tunnel.
+- **A way to sign in.** People sign in with a six-digit code sent to their email, with Google, or with either. Email codes need an SMTP server or a Resend API key. Google needs an OAuth client in Google Cloud with your callback URL as its redirect.
+- **HTTPS for anything except localhost.** The API accepts a plain `http` address only on `localhost`, and so does Google for its redirect. Opening your instance from other devices requires HTTPS in front of it from a reverse proxy or a tunnel.
 
-Configuration goes in one `.env` file containing your URL, a database password, two secrets, and the Google client. The API refuses to start when a value is missing and logs which variable failed. Set `ALLOWED_EMAILS` to your own address so nobody else can sign up. The README on GitHub lists the setup steps and every variable.
+Configuration goes in one `.env` file containing your URL, a database password, two secrets, and your mail server, your Google client or both. The API refuses to start when a value is missing and logs which variable failed. Set `ALLOWED_EMAILS` to your own address so nobody else can sign up. The README on GitHub lists the setup steps and every variable.
 
 A self-hosted copy sends nothing to PostHog.
 
@@ -48,7 +48,7 @@ The Mac app works with your server too. It bakes in the server URLs at build tim
 
 Self-hosting Soonlane is new, so expect a few gaps.
 
-You need a Google Cloud project even for a personal instance because the self-host setup supports only Google sign-in so far. There is no admin page, so `ALLOWED_EMAILS` is the only way to control sign-ups. Four containers are also more to run than one.
+Sign-in needs something outside the four containers, either a mail server that can send codes or a Google Cloud project, because Soonlane has no passwords. There is no admin page, so `ALLOWED_EMAILS` is the only way to control sign-ups. Four containers are also more to run than one.
 
 If you want a single container with local accounts, Vikunja is the better pick today.
 
@@ -79,7 +79,7 @@ Without Nextcloud already running, you would set up a whole Nextcloud server for
 | License        | AGPL-3.0                                          | AGPL-3.0                         | AGPL-3.0             |
 | Install        | Docker Compose, four containers                   | One binary or container          | App inside Nextcloud |
 | Database       | Postgres                                          | SQLite, Postgres, MySQL, MariaDB | Nextcloud's          |
-| Sign-in        | Google (self-host setup)                          | Own accounts                     | Nextcloud accounts   |
+| Sign-in        | Email codes, Google or both                       | Own accounts                     | Nextcloud accounts   |
 | Projects       | Yes, flat (no sections or sub-projects)           | Yes                              | Grouped by calendar  |
 | Phone          | Web app                                           | CalDAV apps                      | CalDAV apps          |
 | Hosted version | Free at soonlane.com, Pro coming for integrations | Vikunja Cloud, paid              | No                   |
@@ -90,7 +90,7 @@ Run Vikunja if you want projects, saved filters and sharing in one binary or one
 
 Use Nextcloud Tasks if you already have Nextcloud and want your tasks in the same apps that hold your calendar.
 
-Run Soonlane if you want a personal day-by-day list without filters or sharing, you are fine with Google sign-in, and you do not mind some setup work. Or skip the server and use the hosted copy at soonlane.com, where the task list is free and integrations, starting with the calendar link, will move to the paid Pro plan.
+Run Soonlane if you want a personal day-by-day list without filters or sharing, you can give it a mail server or a Google client for sign-in, and you do not mind some setup work. Or skip the server and use the hosted copy at soonlane.com, where the task list is free and integrations, starting with the calendar link, will move to the paid Pro plan.
 
 If you are still choosing between hosted apps, [apps like Todoist](/blog/apps-like-todoist) compares seven free ones.
 
