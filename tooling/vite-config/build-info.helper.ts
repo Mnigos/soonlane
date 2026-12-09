@@ -28,11 +28,13 @@ function readCommit(appDirectory: URL) {
 }
 
 /**
- * The build's `APP_ENV` (`development` when unset; anything else fails the build) and the `define` entries both
- * browser apps inline: the product version from version.json, which the release PR writes, the deployed commit and the environment.
+ * The build's `APP_ENV` (`development` when unset; anything else fails the build), the 7-character commit, which is
+ * the release the SDKs send and the source map upload uses, and the `define` entries both browser apps inline: the
+ * product version from version.json, which the release PR writes, the deployed commit and the environment.
  */
 export function readBuildInfo(appDirectory: URL) {
 	const environment = process.env.APP_ENV || 'development'
+	const commit = readCommit(appDirectory)
 
 	if (!isAppEnvironment(environment))
 		throw new Error(
@@ -41,9 +43,10 @@ export function readBuildInfo(appDirectory: URL) {
 
 	return {
 		environment,
+		commit,
 		define: {
 			'import.meta.env.APP_VERSION': JSON.stringify(versionFile.version),
-			'import.meta.env.APP_COMMIT': JSON.stringify(readCommit(appDirectory)),
+			'import.meta.env.APP_COMMIT': JSON.stringify(commit),
 			'import.meta.env.APP_ENVIRONMENT': JSON.stringify(environment),
 		},
 	}

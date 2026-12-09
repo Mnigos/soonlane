@@ -22,6 +22,44 @@ The release is the 7-character commit (`readBuildInfo` on the web, `RAILWAY_GIT_
 
 The three projects live in Rethrows production. The browser's DSN is public by nature, so it has a project of its own: a flood on it cannot silence the server's errors. The web server needs `SENTRY_DSN` for the tunnel: with only `VITE_SENTRY_DSN`, the browser's envelopes get 404 and are lost. Since 11.14 an SDK keeps the longest rate limit it saw, so a wrong DSN silences a process or a page for up to an hour after it is fixed. `.railway/railway.ts` marks the three `preserve()`, so an apply keeps the values entered by hand.
 
+## Source maps
+
+With `SENTRY_AUTH_TOKEN` set at build time, both builds upload their source maps to Rethrows, so an error shows its original TypeScript frames. Without the token nothing changes: no map is written, nothing is uploaded, and the output is the same file for file as a build without this step.
+
+- **Web** (`apps/web/vite.config.ts`): `sentryTanstackStart` from `@sentry/tanstackstart-react/vite`, last among the Vite plugins, writes hidden maps for the browser and for Nitro's server build, uploads both and deletes every `.map`. The release calls are off (Rethrows has no release endpoints), telemetry is off, and a failed upload fails the build. The plugin's middleware wrapping, build-time instrumentation and release injection are off too, so the bundles differ only by their debug IDs. Its option for the host is `sentryUrl`, not `url`.
+- **API** (`apps/api/scripts/build.ts`): `bun build --sourcemap=external`, then the pinned `@sentry/cli` 3.8.2 runs `sourcemaps inject` and `sourcemaps upload`, and the script deletes the maps. A failed upload fails the build.
+- The release in both is the 7-character commit from `readBuildInfo`, the value the SDKs send. Rethrows matches frames by debug ID.
+- A token without `SENTRY_URL`, `SENTRY_ORG` or `SENTRY_PROJECT` fails the build, so it never goes to sentry.io, the clients' default host. `SOURCEMAPS_REQUIRED=1` without a token fails the build too; only Railway production sets it, so the self-host images still build without a token.
+- Railway also gives build variables to the running service, so both start commands and the API's pre-deploy run under `env -u SENTRY_AUTH_TOKEN`. The web build ends by failing if a `.map` file is left in `.output` (`scripts/check-server.ts`).
+
+| Service | Variable              | Read at | Production                                  | Staging                                 |
+| ------- | --------------------- | ------- | ------------------------------------------- | --------------------------------------- |
+| both    | `SENTRY_URL`          | build   | Rethrows' API URL                           | the same                                |
+| both    | `SENTRY_ORG`          | build   | the organization's slug in Rethrows         | the same                                |
+| `api`   | `SENTRY_PROJECT`      | build   | `soonlane-api`                              | `soonlane-staging`                      |
+| `web`   | `SENTRY_PROJECT`      | build   | `soonlane-web`                              | `soonlane-staging`                      |
+| both    | `SENTRY_AUTH_TOKEN`   | build   | sealed, a token restricted to that project  | sealed, restricted to `soonlane-staging` |
+| both    | `SOURCEMAPS_REQUIRED` | build   | `1`                                         | unset                                   |
+
+`.railway/railway.ts` marks all five `preserve()` on both services.
+
+**Two uploads at once.** A push that changes both apps builds `web` and `api` at the same time. Rethrows serves 2 uploads at a time and answers a third "Too many uploads in progress". The Vite plugin sends its two bundles one after the other and retries a busy answer; sentry-cli does not, so the API's script tries 3 times, 15 s apart. If the API build still fails on it, for example while another app uploads to the same Rethrows, redeploy `api`.
+
+### Not run yet
+
+Proved locally on 2026-12-09 against Rethrows' `main` (`0f4f573`): both builds uploaded, Rethrows' API saw only `GET` the organization, `GET` and `POST chunk-upload/` and `POST artifactbundle/assemble/`, with no `releases/`, `repos/` or `users/me/` request; the three bundles reached `ok`; no `.map` was left; a stopped API failed both builds. What needs Rethrows production and Railway:
+
+1. Igor mints one token per project with Rethrows' script, in its `apps/api`: `bun run upload-token create --org <organization slug> --email <email> --project <project>` for `soonlane-web`, `soonlane-api` and `soonlane-staging`.
+2. Staging: apply the config, which changes the start commands (`railway config apply --file .railway/railway.ts --environment staging`), then set the variables without a deploy and enter the token in each service's Variables tab as a sealed variable, never on a command line:
+
+   ```sh
+   railway variable set SENTRY_URL=<Rethrows API URL> SENTRY_ORG=<organization slug> SENTRY_PROJECT=soonlane-staging --service api --environment staging --skip-deploys
+   railway variable set SENTRY_URL=<Rethrows API URL> SENTRY_ORG=<organization slug> SENTRY_PROJECT=soonlane-staging --service web --environment staging --skip-deploys
+   ```
+
+3. Run **Deploy staging**. Check: both build logs show the upload; Rethrows' access log for those minutes has no `releases/` or `repos/` request; `curl -s -o /dev/null -w '%{http_code}\n' https://app.staging.soonlane.com/assets/<any chunk>.js.map` prints `404`; cases C and E of the [staging run](#the-five-cases) show TypeScript file names in Rethrows.
+4. Production: the same with `soonlane-web` on `web`, `soonlane-api` on `api` and `SOURCEMAPS_REQUIRED=1` on both, then apply the config to production. Check: the next browser and API errors in `soonlane-web` and `soonlane-api` show original frames, and a `.map` URL answers 404.
+
 ## Staging-only failures
 
 The checks below need errors that happen on purpose. These exist only when `APP_ENV` is `staging`; every other environment answers 404:
