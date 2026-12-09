@@ -73,7 +73,7 @@ function sourceMapUploadPlugins() {
 	return sentryTanstackStart({
 		sentryUrl: upload.url,
 		org: upload.org,
-		project: upload.project,
+		project: upload.projects,
 		authToken: upload.authToken,
 		telemetry: false,
 		errorHandler: error => {
