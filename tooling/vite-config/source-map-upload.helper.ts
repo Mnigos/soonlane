@@ -1,8 +1,9 @@
-/** Where a build uploads its source maps: Rethrows' URL, organization and project, and the upload token. */
+/** Where a build uploads its source maps: Rethrows' URL, organization and projects, and the upload token. */
 export interface SourceMapUpload {
 	url: string
 	org: string
-	project: string
+	/** From the comma-separated `SENTRY_PROJECT`: the web uploads to the browser's project and the web server's. */
+	projects: string[]
 	authToken: string
 }
 
@@ -34,5 +35,10 @@ export function readSourceMapUpload(): SourceMapUpload | undefined {
 			'SENTRY_AUTH_TOKEN is set without SENTRY_URL, SENTRY_ORG or SENTRY_PROJECT (docs/error-reporting.md)'
 		)
 
-	return { url, org, project, authToken }
+	return {
+		url,
+		org,
+		projects: project.split(',').map(name => name.trim()),
+		authToken,
+	}
 }

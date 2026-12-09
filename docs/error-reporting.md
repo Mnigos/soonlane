@@ -37,19 +37,22 @@ With `SENTRY_AUTH_TOKEN` set at build time, both builds upload their source maps
 | both    | `SENTRY_URL`          | build   | Rethrows' API URL                           | the same                                |
 | both    | `SENTRY_ORG`          | build   | the organization's slug in Rethrows         | the same                                |
 | `api`   | `SENTRY_PROJECT`      | build   | `soonlane-api`                              | `soonlane-staging`                      |
-| `web`   | `SENTRY_PROJECT`      | build   | `soonlane-web`                              | `soonlane-staging`                      |
-| both    | `SENTRY_AUTH_TOKEN`   | build   | sealed, a token restricted to that project  | sealed, restricted to `soonlane-staging` |
+| `web`   | `SENTRY_PROJECT`      | build   | `soonlane-web,soonlane-api`                 | `soonlane-staging`                      |
+| `api`   | `SENTRY_AUTH_TOKEN`   | build   | sealed, restricted to `soonlane-api`        | sealed, restricted to `soonlane-staging` |
+| `web`   | `SENTRY_AUTH_TOKEN`   | build   | sealed, not restricted to one project       | sealed, restricted to `soonlane-staging` |
 | both    | `SOURCEMAPS_REQUIRED` | build   | `1`                                         | unset                                   |
 
 `.railway/railway.ts` marks all five `preserve()` on both services.
+
+Rethrows looks for maps only in the event's project, and the web server reports to `soonlane-api` (`SENTRY_DSN` above), so production's web build uploads to both projects: the browser's maps for `soonlane-web` and Nitro's for the web server's events in `soonlane-api`. The plugin sends every bundle to each listed project with the one token, so that token cannot be restricted to a single project; it can still only upload maps, not read events. Staging sends everything to `soonlane-staging`.
 
 **Two uploads at once.** A push that changes both apps builds `web` and `api` at the same time. Rethrows serves 2 uploads at a time and answers a third "Too many uploads in progress". The Vite plugin sends its two bundles one after the other and retries a busy answer; sentry-cli does not, so the API's script tries 3 times, 15 s apart. If the API build still fails on it, for example while another app uploads to the same Rethrows, redeploy `api`.
 
 ### Not run yet
 
-Proved locally on 2026-12-09 against Rethrows' `main` (`0f4f573`): both builds uploaded, Rethrows' API saw only `GET` the organization, `GET` and `POST chunk-upload/` and `POST artifactbundle/assemble/`, with no `releases/`, `repos/` or `users/me/` request; the three bundles reached `ok`; no `.map` was left; a stopped API failed both builds. What needs Rethrows production and Railway:
+Proved locally on 2026-12-09 against Rethrows' `main` (`0f4f573`): both builds uploaded, Rethrows' API saw only `GET` the organization, `GET` and `POST chunk-upload/` and `POST artifactbundle/assemble/`, with no `releases/`, `repos/` or `users/me/` request; the bundles reached `ok`, the web's in both projects; no `.map` was left; a stopped API failed both builds. What needs Rethrows production and Railway:
 
-1. Igor mints one token per project with Rethrows' script, in its `apps/api`: `bun run upload-token create --org <organization slug> --email <email> --project <project>` for `soonlane-web`, `soonlane-api` and `soonlane-staging`.
+1. Igor mints one token per project with Rethrows' script, in its `apps/api`: `bun run upload-token create --org <organization slug> --email <email> --project <project>` for `soonlane-api` and `soonlane-staging`, and for the production web the same without `--project`.
 2. Staging: apply the config, which changes the start commands (`railway config apply --file .railway/railway.ts --environment staging`), then set the variables without a deploy and enter the token in each service's Variables tab as a sealed variable, never on a command line:
 
    ```sh
@@ -57,8 +60,8 @@ Proved locally on 2026-12-09 against Rethrows' `main` (`0f4f573`): both builds u
    railway variable set SENTRY_URL=<Rethrows API URL> SENTRY_ORG=<organization slug> SENTRY_PROJECT=soonlane-staging --service web --environment staging --skip-deploys
    ```
 
-3. Run **Deploy staging**. Check: both build logs show the upload; Rethrows' access log for those minutes has no `releases/` or `repos/` request; `curl -s -o /dev/null -w '%{http_code}\n' https://app.staging.soonlane.com/assets/<any chunk>.js.map` prints `404`; cases C and E of the [staging run](#the-five-cases) show TypeScript file names in Rethrows.
-4. Production: the same with `soonlane-web` on `web`, `soonlane-api` on `api` and `SOURCEMAPS_REQUIRED=1` on both, then apply the config to production. Check: the next browser and API errors in `soonlane-web` and `soonlane-api` show original frames, and a `.map` URL answers 404.
+3. Run **Deploy staging**. Check: both build logs show the upload; Rethrows' access log for those minutes has no `releases/` or `repos/` request; `curl -s -o /dev/null -w '%{http_code}\n' https://app.staging.soonlane.com/assets/<any chunk>.js.map` prints `404`; the web server's `$RUN-w` ([staging first](#staging-first-the-server-halves-and-what-a-payload-keeps)) and cases C and E of the [staging run](#the-five-cases) show TypeScript file names in Rethrows.
+4. Production: the same with `SENTRY_PROJECT=soonlane-web,soonlane-api` on `web`, `soonlane-api` on `api` and `SOURCEMAPS_REQUIRED=1` on both, then apply the config to production. Check: the next browser, web server and API errors in `soonlane-web` and `soonlane-api` show original frames, and a `.map` URL answers 404.
 
 ## Staging-only failures
 

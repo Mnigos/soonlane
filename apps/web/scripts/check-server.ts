@@ -142,6 +142,8 @@ const CASES: Case[] = [
 	},
 ]
 
+/** The source map upload token is for the build only; the started server, like Railway's, runs without it. */
+const { SENTRY_AUTH_TOKEN: _uploadToken, ...serverEnv } = process.env
 const copyDir = await mkdtemp(path.join(tmpdir(), 'soonlane-web-server-'))
 const port = await findFreePort()
 const origin = `http://127.0.0.1:${port}`
@@ -151,7 +153,7 @@ await cp(OUTPUT_DIR, path.join(copyDir, '.output'), { recursive: true })
 const server = Bun.spawn(['bun', '.output/server/index.mjs'], {
 	cwd: copyDir,
 	env: {
-		...process.env,
+		...serverEnv,
 		PORT: String(port),
 		ANDROID_CERT_FINGERPRINTS: ` ${FINGERPRINT.toLowerCase()}, not-a-hash`,
 	},

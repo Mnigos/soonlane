@@ -20,9 +20,9 @@
         "SENTRY_URL",
         "SENTRY_ORG",
         "SENTRY_PROJECT",
-        "SOURCEMAPS_REQUIRED"
-      ],
-      "passThroughEnv": ["SENTRY_AUTH_TOKEN"]
+        "SOURCEMAPS_REQUIRED",
+        "SENTRY_AUTH_TOKEN"
+      ]
     },
     "typecheck": {
       "dependsOn": ["^typecheck"]

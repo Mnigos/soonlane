@@ -84,7 +84,7 @@ What the server sends:
 | `ANDROID_CERT_FINGERPRINTS` | run   | Play app signing key and EAS key, by hand | EAS key, by hand    | unset                   |
 | `VITE_SENTRY_DSN`         | build   | optional, the `soonlane-web` project's DSN | optional, `soonlane-staging`'s DSN | unset |
 | `SENTRY_DSN`              | run     | optional, the `soonlane-api` project's DSN | optional, `soonlane-staging`'s DSN | unset |
-| `SENTRY_URL`, `SENTRY_ORG`, `SENTRY_PROJECT`, `SENTRY_AUTH_TOKEN`, `SOURCEMAPS_REQUIRED` | build | the source map upload to `soonlane-web`, the token sealed; `SOURCEMAPS_REQUIRED=1` ([error reporting](error-reporting.md#source-maps)) | optional, the upload to `soonlane-staging` | unset |
+| `SENTRY_URL`, `SENTRY_ORG`, `SENTRY_PROJECT`, `SENTRY_AUTH_TOKEN`, `SOURCEMAPS_REQUIRED` | build | the source map upload to `soonlane-web,soonlane-api`, the token sealed; `SOURCEMAPS_REQUIRED=1` ([error reporting](error-reporting.md#source-maps)) | optional, the upload to `soonlane-staging` | unset |
 
 `APP_ENV` names the analytics `environment`. A `production` or `staging` build fails when `VITE_API_URL`, `VITE_AUTH_COOKIE_PREFIX` or `VITE_LANDING_URL` is missing, naming it: without the first two the pages call no API and look signed out, without the landing's origin the links to the legal pages and the changelog go nowhere. Development falls back to `soonlane-dev` and the landing on `http://localhost:3001`. Events go to `<VITE_API_URL>/ingest`. The `VITE_*` values are public and baked into the bundle, so a change needs a new build. The commit comes from `RAILWAY_GIT_COMMIT_SHA` on GitHub deploys, else from `APP_COMMIT` in `apps/web/commit.env`, which the staging workflow writes like the API's, else `dev`.
 
