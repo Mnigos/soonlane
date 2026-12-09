@@ -108,6 +108,7 @@ export default defineConfig({
 				{ path: '/robots.txt' },
 				{ path: '/sitemap.xml' },
 				{ path: '/blog/rss.xml' },
+				{ path: '/changelog/rss.xml' },
 			],
 			// `@soonlane/analytics/client` is a package entry the router runs in both environments, not a browser-only module.
 			importProtection: { server: { files: [] } },

@@ -1,6 +1,8 @@
 import { PrivacyChoicesButton } from '@soonlane/analytics/components/privacy-choices-button'
 import { cn } from '@soonlane/ui/cn'
 import { Link } from '@tanstack/react-router'
+import { RSS_PATH } from '@/modules/blog/presentation/blog.constants'
+import { CHANGELOG_RSS_PATH } from '@/modules/changelog/presentation/changelog.constants'
 import {
 	CONTACT_EMAIL,
 	GITHUB_URL,
@@ -42,6 +44,22 @@ export function LandingFooter() {
 									{label}
 								</Link>
 							))}
+
+							<a
+								className={FOOTER_LINK_CLASS}
+								href={RSS_PATH}
+								type="application/rss+xml"
+							>
+								Blog RSS
+							</a>
+
+							<a
+								className={FOOTER_LINK_CLASS}
+								href={CHANGELOG_RSS_PATH}
+								type="application/rss+xml"
+							>
+								Changelog RSS
+							</a>
 
 							<a className={FOOTER_LINK_CLASS} href={GITHUB_URL}>
 								GitHub

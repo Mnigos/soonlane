@@ -20,6 +20,7 @@ import { Route as modulesLandingPresentationRoutesSupportDotrouteRouteImport } f
 import { Route as modulesLandingPresentationRoutesTermsDotrouteRouteImport } from './modules/landing/presentation/routes/terms.route'
 import { Route as modulesBlogPresentationRoutesPostDotrouteRouteImport } from './modules/blog/presentation/routes/post.route'
 import { Route as modulesBlogPresentationRoutesRssDotrouteRouteImport } from './modules/blog/presentation/routes/rss.route'
+import { Route as modulesChangelogPresentationRoutesRssDotrouteRouteImport } from './modules/changelog/presentation/routes/rss.route'
 
 const modulesLandingPresentationRoutesHomeDotrouteRoute =
   modulesLandingPresentationRoutesHomeDotrouteRouteImport.update({
@@ -87,6 +88,12 @@ const modulesBlogPresentationRoutesRssDotrouteRoute =
     path: '/blog/rss.xml',
     getParentRoute: () => rootRouteImport,
   } as any)
+const modulesChangelogPresentationRoutesRssDotrouteRoute =
+  modulesChangelogPresentationRoutesRssDotrouteRouteImport.update({
+    id: '/changelog/rss.xml',
+    path: '/changelog/rss.xml',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof modulesLandingPresentationRoutesHomeDotrouteRoute
@@ -100,6 +107,7 @@ export interface FileRoutesByFullPath {
   '/terms': typeof modulesLandingPresentationRoutesTermsDotrouteRoute
   '/blog/$slug': typeof modulesBlogPresentationRoutesPostDotrouteRoute
   '/blog/rss.xml': typeof modulesBlogPresentationRoutesRssDotrouteRoute
+  '/changelog/rss.xml': typeof modulesChangelogPresentationRoutesRssDotrouteRoute
 }
 export interface FileRoutesByTo {
   '/': typeof modulesLandingPresentationRoutesHomeDotrouteRoute
@@ -113,6 +121,7 @@ export interface FileRoutesByTo {
   '/terms': typeof modulesLandingPresentationRoutesTermsDotrouteRoute
   '/blog/$slug': typeof modulesBlogPresentationRoutesPostDotrouteRoute
   '/blog/rss.xml': typeof modulesBlogPresentationRoutesRssDotrouteRoute
+  '/changelog/rss.xml': typeof modulesChangelogPresentationRoutesRssDotrouteRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -127,6 +136,7 @@ export interface FileRoutesById {
   '/terms': typeof modulesLandingPresentationRoutesTermsDotrouteRoute
   '/blog/$slug': typeof modulesBlogPresentationRoutesPostDotrouteRoute
   '/blog/rss.xml': typeof modulesBlogPresentationRoutesRssDotrouteRoute
+  '/changelog/rss.xml': typeof modulesChangelogPresentationRoutesRssDotrouteRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -142,6 +152,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/blog/$slug'
     | '/blog/rss.xml'
+    | '/changelog/rss.xml'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -155,6 +166,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/blog/$slug'
     | '/blog/rss.xml'
+    | '/changelog/rss.xml'
   id:
     | '__root__'
     | '/'
@@ -168,6 +180,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/blog/$slug'
     | '/blog/rss.xml'
+    | '/changelog/rss.xml'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -182,6 +195,7 @@ export interface RootRouteChildren {
   modulesLandingPresentationRoutesTermsDotrouteRoute: typeof modulesLandingPresentationRoutesTermsDotrouteRoute
   modulesBlogPresentationRoutesPostDotrouteRoute: typeof modulesBlogPresentationRoutesPostDotrouteRoute
   modulesBlogPresentationRoutesRssDotrouteRoute: typeof modulesBlogPresentationRoutesRssDotrouteRoute
+  modulesChangelogPresentationRoutesRssDotrouteRoute: typeof modulesChangelogPresentationRoutesRssDotrouteRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -263,6 +277,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof modulesBlogPresentationRoutesRssDotrouteRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/changelog/rss.xml': {
+      id: '/changelog/rss.xml'
+      path: '/changelog/rss.xml'
+      fullPath: '/changelog/rss.xml'
+      preLoaderRoute: typeof modulesChangelogPresentationRoutesRssDotrouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -289,6 +310,8 @@ const rootRouteChildren: RootRouteChildren = {
     modulesBlogPresentationRoutesPostDotrouteRoute,
   modulesBlogPresentationRoutesRssDotrouteRoute:
     modulesBlogPresentationRoutesRssDotrouteRoute,
+  modulesChangelogPresentationRoutesRssDotrouteRoute:
+    modulesChangelogPresentationRoutesRssDotrouteRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

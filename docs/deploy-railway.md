@@ -123,7 +123,7 @@ To check that Google returns a fresh `auth_time`, deploy to staging and use a br
 
 ## Landing
 
-`apps/landing` has no server at run time. `bun run --cwd apps/landing build` prerenders every page into `apps/landing/dist/client`, with `robots.txt`, `sitemap.xml`, `blog/rss.xml` and `404.html`, and ends with `scripts/check-static.ts`, which fails the build unless every sitemap URL has a page, robots fits `APP_ENV` and the not-found page exists. `dist/server` exists only for the prerender and never ships.
+`apps/landing` has no server at run time. `bun run --cwd apps/landing build` prerenders every page into `apps/landing/dist/client`, with `robots.txt`, `sitemap.xml`, `blog/rss.xml`, `changelog/rss.xml` and `404.html`, and ends with `scripts/check-static.ts`, which fails the build unless every sitemap URL has a page, robots fits `APP_ENV`, both RSS feeds exist and the not-found page exists. `dist/server` exists only for the prerender and never ships.
 
 | Variable           | Read at | Production   | Staging   | Local                 |
 | ------------------ | ------- | ------------ | --------- | --------------------- |
@@ -137,7 +137,7 @@ What Caddy sends:
 
 - `/assets/*`: `cache-control: public, max-age=31536000, immutable`. Everything else: `no-cache`.
 - An unknown path, a missing asset included: `404.html` with status 404 and `no-store`.
-- `sitemap.xml` as `application/xml`, `blog/rss.xml` as `application/rss+xml`, `robots.txt` as `text/plain`, all `charset=utf-8`; zstd or gzip for clients that accept them.
+- `sitemap.xml` as `application/xml`, `blog/rss.xml` and `changelog/rss.xml` as `application/rss+xml`, `robots.txt` as `text/plain`, all `charset=utf-8`; zstd or gzip for clients that accept them.
 - On every response: `Strict-Transport-Security: max-age=31536000`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY` and a CSP that allows the landing's own files, inline scripts (the signed-in hint and the router's data) and the two API hosts for PostHog's proxy and its scripts.
 - `/health`: an empty 200.
 

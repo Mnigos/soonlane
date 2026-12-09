@@ -18,4 +18,8 @@ export const routes = rootRoute('routes/__root.tsx', [
 		'modules/landing/presentation/routes/sitemap.route.ts'
 	),
 	route('/blog/rss[.]xml', 'modules/blog/presentation/routes/rss.route.ts'),
+	route(
+		'/changelog/rss[.]xml',
+		'modules/changelog/presentation/routes/rss.route.ts'
+	),
 ])

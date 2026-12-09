@@ -4,11 +4,12 @@ import { LANDING_URL } from '../src/modules/landing/presentation/landing.constan
 /**
  * Checks the files Caddy serves, since nothing renders at request time: a
  * page for every sitemap URL, the robots file this build's `APP_ENV` calls
- * for and the not-found page.
+ * for, both RSS feeds and the not-found page.
  */
 const CLIENT_DIR = path.resolve(import.meta.dirname, '../dist/client')
 const BLOCKING_ROBOTS = 'User-agent: *\nDisallow: /\n'
 const SITEMAP_LOC = /<loc>([^<]+)<\/loc>/gu
+const FEEDS = ['blog/rss.xml', 'changelog/rss.xml']
 
 async function readOutput(file: string) {
 	const output = Bun.file(path.join(CLIENT_DIR, file))
@@ -36,6 +37,12 @@ if (
 		: robots !== BLOCKING_ROBOTS
 )
 	failures.push(`robots.txt does not fit APP_ENV=${process.env.APP_ENV}`)
+for (const feed of FEEDS) {
+	const output = await readOutput(feed)
+
+	if (!output?.includes('<rss version="2.0"'))
+		failures.push(`${feed} is missing or is not an RSS feed`)
+}
 if (!notFoundPage?.includes('Page not found'))
 	failures.push('404.html is missing or is not the not-found page')
 
