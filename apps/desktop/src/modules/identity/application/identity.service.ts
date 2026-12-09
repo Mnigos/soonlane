@@ -64,7 +64,7 @@ export class IdentityService extends Context.Service<
 		readonly deleteAccount: (
 			userId: string
 		) => Effect.Effect<AccountDeletion, AccountNotDeletedError>
-		/** The account the last sign-in was started to delete, once: in memory only, never in a URL or the page's storage. */
+		/** The account the last sign-in was started to delete, once: in memory only, never in the page's storage; only its email leaves, as the browser page's login hint. */
 		readonly takeDeletionReturn: Effect.Effect<Option.Option<DeletingAccount>>
 		/** Every window's page hears about each change. */
 		readonly events: Stream.Stream<SessionEvent>
@@ -126,7 +126,10 @@ export const IdentityServiceLive = Layer.effect(
 					getBrowserSignInUrl(appUrl, {
 						challenge,
 						port: listener.port,
-						isFresh: Option.isSome(deleting),
+						deletingEmail: deleting.pipe(
+							Option.map(account => account.email),
+							Option.getOrUndefined
+						),
 					})
 				)
 

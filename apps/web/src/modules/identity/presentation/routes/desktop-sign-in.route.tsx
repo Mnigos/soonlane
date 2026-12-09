@@ -1,4 +1,4 @@
-import { CODE_CHALLENGE_PATTERN } from '@soonlane/auth'
+import { CODE_CHALLENGE_PATTERN, LOGIN_HINT_PARAM } from '@soonlane/auth'
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
 import { HandOffSignInScreen } from '../components/hand-off-sign-in-screen'
@@ -12,6 +12,7 @@ const desktopSignInSearchSchema = z.object({
 		.catch(undefined),
 	error: z.string().optional().catch(undefined),
 	fresh: z.boolean().optional().catch(undefined),
+	[LOGIN_HINT_PARAM]: z.email().optional().catch(undefined),
 	// Unprivileged ports only: a crafted link cannot aim the hand-off at a system service.
 	port: z.number().int().min(1024).max(65_535).optional().catch(undefined),
 })
@@ -34,16 +35,17 @@ export const Route = createFileRoute('/_session/desktop/sign-in')({
 function DesktopSignInRoute() {
 	const { me } = Route.useRouteContext()
 	const methods = Route.useLoaderData()
-	const { challenge, error, fresh, port } = Route.useSearch()
+	const search = Route.useSearch()
 
 	return (
 		<HandOffSignInScreen
 			app="desktop"
-			challenge={challenge}
-			fresh={fresh}
+			challenge={search.challenge}
+			fresh={search.fresh}
+			freshLoginHint={search[LOGIN_HINT_PARAM]}
 			methods={methods}
-			oauthError={error}
-			port={port}
+			oauthError={search.error}
+			port={search.port}
 			user={me.user}
 		/>
 	)
