@@ -12,9 +12,11 @@ Production: the app at https://app.soonlane.com, the landing at https://soonlane
 
 Soonlane runs Postgres, the API, and the web app on your server with Docker Compose. One Caddy proxy serves them on a single address. The images come from GHCR (`ghcr.io/mnigos/soonlane-api` and `ghcr.io/mnigos/soonlane-web`, for `linux/amd64` and `linux/arm64`). The API applies database migrations each time it starts. You need Docker with Compose 2.23 or newer.
 
-Sign-in is Google only for now, so every instance needs its own Google OAuth client. Email sign-in is planned.
+People sign in with Google, with a six-digit code sent to their email, or with either one when you set up both. The instance needs at least one.
 
-1. Create a Google OAuth client in Google Cloud Console (APIs & Services, Credentials, Create credentials, OAuth client ID, type Web application). Add `<SOONLANE_URL>/api/auth/callback/google` as an authorized redirect URI, such as `https://tasks.example.com/api/auth/callback/google`, or `http://localhost:8080/api/auth/callback/google` to test on your own machine.
+1. Set up a way to sign in.
+   - **Email codes**: an SMTP server that sends mail from your domain, or a [Resend](https://resend.com) API key for a domain verified there. The first sign-in with a code creates the account.
+   - **Google**: create a Google OAuth client in Google Cloud Console (APIs & Services, Credentials, Create credentials, OAuth client ID, type Web application). Add `<SOONLANE_URL>/api/auth/callback/google` as an authorized redirect URI, such as `https://tasks.example.com/api/auth/callback/google`, or `http://localhost:8080/api/auth/callback/google` to test on your own machine.
 2. Download the Compose file and the example settings into an empty folder.
 
    ```sh
@@ -29,24 +31,29 @@ Sign-in is Google only for now, so every instance needs its own Google OAuth cli
    docker compose up -d
    ```
 
-4. Open `SOONLANE_URL` and sign in with Google.
+4. Open `SOONLANE_URL` and sign in with Google or an email code.
 
-| Variable                                     | Required | What it is                                                                                                                                               |
-| -------------------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `SOONLANE_URL`                               | yes      | The public URL without a trailing slash. Defaults to `http://localhost:8080`.                                                                            |
-| `POSTGRES_PASSWORD`                          | yes      | The database password. Use letters and digits only because it goes straight into the database URL.                                                       |
-| `AUTH_SECRET`                                | yes      | Signs sessions. Must be at least 32 characters. Generate it with `openssl rand -hex 32`.                                                                 |
-| `API_PROXY_SECRET`                           | yes      | Lets the web server pass the visitor's IP address to the API. Generate it the same way.                                                                  |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`   | yes      | The Google OAuth client from step 1.                                                                                                                     |
-| `ALLOWED_EMAILS`                             | no       | Comma-separated addresses allowed to sign up. If unset, any Google account can sign up. Set your own address to keep the instance private.               |
-| `SOONLANE_LISTEN`                            | no       | Host address where the proxy listens. Defaults to `127.0.0.1:8080`. Set `0.0.0.0:8080` to expose it on your network.                                     |
-| `SOONLANE_VERSION`                           | no       | The image tag. Defaults to `latest` for the newest release. Use a version like `0.3.0`, or `main` for the latest commit.                                 |
-| `TODOIST_CLIENT_ID`, `TODOIST_CLIENT_SECRET` | no       | Set both or neither. Configures a Todoist app for Import from Todoist with the redirect URI `<SOONLANE_URL>/api/auth/callback/todoist`.                  |
-| `LINEAR_CLIENT_ID`, `LINEAR_CLIENT_SECRET`   | no       | Set both or neither. Configures a public Linear app for Connect Linear in the user menu with the redirect URI `<SOONLANE_URL>/api/auth/callback/linear`. |
+| Variable                                     | Required | What it is                                                                                                                                                   |
+| -------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `SOONLANE_URL`                               | yes      | The public URL without a trailing slash. Defaults to `http://localhost:8080`.                                                                                |
+| `POSTGRES_PASSWORD`                          | yes      | The database password. Use letters and digits only because it goes straight into the database URL.                                                           |
+| `AUTH_SECRET`                                | yes      | Signs sessions. Must be at least 32 characters. Generate it with `openssl rand -hex 32`.                                                                     |
+| `API_PROXY_SECRET`                           | yes      | Lets the web server pass the visitor's IP address to the API. Generate it the same way.                                                                      |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`   | no       | Set both or neither. The Google OAuth client from step 1. Required when the email settings are unset.                                                        |
+| `EMAIL_FROM`                                 | no       | The sender of sign-in codes, such as `tasks@example.com` or `Soonlane <tasks@example.com>`. Set it with exactly one of `SMTP_URL` and `RESEND_API_KEY`.      |
+| `SMTP_URL`                                   | no       | The SMTP server for sign-in codes, such as `smtps://user:password@smtp.example.com:465` or `smtp://smtp.example.com:587`.                                    |
+| `RESEND_API_KEY`                             | no       | A Resend API key, instead of `SMTP_URL`, for a domain that holds the `EMAIL_FROM` address.                                                                   |
+| `ALLOWED_EMAILS`                             | no       | Comma-separated addresses allowed to sign up, with Google or an email code. If unset, anyone can sign up. Set your own address to keep the instance private. |
+| `SOONLANE_LISTEN`                            | no       | Host address where the proxy listens. Defaults to `127.0.0.1:8080`. Set `0.0.0.0:8080` to expose it on your network.                                         |
+| `SOONLANE_VERSION`                           | no       | The image tag. Defaults to `latest` for the newest release. Use a version like `0.3.0`, or `main` for the latest commit.                                     |
+| `TODOIST_CLIENT_ID`, `TODOIST_CLIENT_SECRET` | no       | Set both or neither. Configures a Todoist app for Import from Todoist with the redirect URI `<SOONLANE_URL>/api/auth/callback/todoist`.                      |
+| `LINEAR_CLIENT_ID`, `LINEAR_CLIENT_SECRET`   | no       | Set both or neither. Configures a public Linear app for Connect Linear in the user menu with the redirect URI `<SOONLANE_URL>/api/auth/callback/linear`.     |
 
-The API checks its settings on startup. If a variable is missing or malformed, the API stops and names it in the logs (`docker compose logs api`).
+The API checks its settings on startup. If a variable is missing or malformed, the API stops and names it in the logs (`docker compose logs api`). With neither Google nor the email settings, it stops with `Set up a way to sign in`. With `EMAIL_FROM` but no `SMTP_URL` or `RESEND_API_KEY`, with one of those but no `EMAIL_FROM`, or with both, it stops with `Set EMAIL_FROM with exactly one of RESEND_API_KEY and SMTP_URL`. The sign-in screen offers only the methods you set up.
 
-Google accepts a plain `http` redirect only for `localhost`. For any other address, put HTTPS in front of `SOONLANE_LISTEN`. Use a reverse proxy (Caddy, nginx, or Traefik) or a tunnel like Cloudflare Tunnel. The bundled proxy does not trust forwarded headers. Behind your own proxy, every visitor counts as that proxy's address for the sign-in rate limits.
+The API answers every code request the same way, even when the mail fails. If a code never arrives, look for `[Email] A sign-in code was not sent` in `docker compose logs api`, followed by the SMTP error code or Resend's HTTP status.
+
+The API starts with a plain `http` `SOONLANE_URL` only on a loopback address such as `localhost` or `127.0.0.1`, whichever way people sign in. Google accepts a plain `http` redirect only for `localhost`. For any other address, put HTTPS in front of `SOONLANE_LISTEN`. Use a reverse proxy (Caddy, nginx, or Traefik) or a tunnel like Cloudflare Tunnel. The bundled proxy does not trust forwarded headers. Behind your own proxy, every visitor counts as that proxy's address for the sign-in rate limits.
 
 To update, run `docker compose pull && docker compose up -d`. Data stays in the `postgres-data` volume, and `docker compose down -v` deletes it. A self-hosted instance sends nothing to PostHog. Links to the privacy policy, terms, and changelog still point to soonlane.com.
 

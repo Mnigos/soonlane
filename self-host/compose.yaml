@@ -36,9 +36,12 @@ services:
       DATABASE_URL: postgres://soonlane:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/soonlane
       AUTH_SECRET: ${AUTH_SECRET:?set AUTH_SECRET in .env}
       API_PROXY_SECRET: ${API_PROXY_SECRET:?set API_PROXY_SECRET in .env}
-      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?set GOOGLE_CLIENT_ID in .env}
-      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?set GOOGLE_CLIENT_SECRET in .env}
-      # Optional: passed on only when .env sets them; an empty Todoist or Linear variable would stop the start.
+      # Optional: passed on only when .env sets them, since an empty value stops the start. The API needs Google, email codes or both.
+      GOOGLE_CLIENT_ID:
+      GOOGLE_CLIENT_SECRET:
+      EMAIL_FROM:
+      SMTP_URL:
+      RESEND_API_KEY:
       ALLOWED_EMAILS:
       TODOIST_CLIENT_ID:
       TODOIST_CLIENT_SECRET:
