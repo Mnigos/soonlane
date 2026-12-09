@@ -22,6 +22,8 @@ interface HandOffSignInScreenProps {
 	/** Loaded only when the page signs in: signed out, or asked for a fresh sign-in. */
 	methods?: SignInMethods
 	fresh?: boolean
+	/** The account the desktop app asked a fresh sign-in for, suggested to Google instead of the browser's own; ignored unless `fresh`. */
+	freshLoginHint?: string
 	oauthError?: string
 	/** The desktop app's loopback port, which it needs; Android's page takes none. */
 	port?: number
@@ -82,6 +84,7 @@ export function HandOffSignInScreen({
 	user,
 	methods,
 	fresh = false,
+	freshLoginHint,
 	oauthError,
 	port,
 }: Readonly<HandOffSignInScreenProps>) {
@@ -126,7 +129,7 @@ export function HandOffSignInScreen({
 		<SignInScreen
 			fresh={fresh}
 			methods={methods}
-			loginHint={user?.email}
+			loginHint={(fresh ? freshLoginHint : undefined) ?? user?.email}
 			oauthError={oauthError}
 			redirects={{
 				callbackURL: returnUrl,

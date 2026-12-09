@@ -5,6 +5,11 @@ export const DESKTOP_SIGN_IN_PATH = '/desktop/sign-in'
 export const CODE_CHALLENGE_PARAM = 'challenge'
 /** Asks `/desktop/sign-in` to go through Google even when the browser is signed in, so the app gets a fresh session. */
 export const FRESH_SIGN_IN_PARAM = 'fresh'
+/**
+ * The email of the account a fresh sign-in is for, which `/desktop/sign-in` passes to Google as its login hint, so a deletion
+ * signs in to the account being deleted rather than the browser's. Only a hint: return URLs never carry it, and the server decides whose session counts.
+ */
+export const LOGIN_HINT_PARAM = 'login_hint'
 export const SIGN_IN_CODE_PARAM = 'code'
 
 /** 32 bytes in base64url: a challenge from `toCodeChallenge`, and a verifier from `createCodeVerifier`. */
