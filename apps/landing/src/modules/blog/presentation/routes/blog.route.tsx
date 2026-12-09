@@ -1,7 +1,8 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
+import { FeedLink } from '@/modules/landing/presentation/components/feed-link'
 import { buildPageHead } from '@/modules/landing/presentation/helpers/seo.helper'
 import { SITE_NAME } from '@/modules/landing/presentation/landing.constants'
-import { BLOG_DESCRIPTION } from '../blog.constants'
+import { BLOG_DESCRIPTION, RSS_PATH } from '../blog.constants'
 import { PostByline } from '../components/post-byline'
 import { sortedPosts } from '../helpers/sorted-posts.helper'
 
@@ -18,7 +19,11 @@ export const Route = createFileRoute('/blog')({
 function BlogRoute() {
 	return (
 		<main className="mx-auto flex w-full max-w-[680px] flex-1 flex-col gap-6 px-4 py-12 sm:px-6 sm:py-16">
-			<h1 className="text-2xl font-bold tracking-tight">Blog</h1>
+			<header className="flex items-baseline justify-between gap-4">
+				<h1 className="text-2xl font-bold tracking-tight">Blog</h1>
+
+				<FeedLink href={RSS_PATH} />
+			</header>
 
 			{sortedPosts.length === 0 ? (
 				<p className="text-muted-foreground">No posts yet.</p>

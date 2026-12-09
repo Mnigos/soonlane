@@ -1,10 +1,13 @@
-import { formatDayMonthYear, RELEASES_URL } from '@soonlane/domain'
+import { formatDayMonthYear } from '@soonlane/domain'
 import { createFileRoute } from '@tanstack/react-router'
 import { buildPageHead } from '@/modules/landing/presentation/helpers/seo.helper'
 import { SITE_NAME } from '@/modules/landing/presentation/landing.constants'
+import {
+	CHANGELOG_DESCRIPTION,
+	CHANGELOG_FEED_TITLE,
+	CHANGELOG_RSS_PATH,
+} from '../changelog.constants'
 import { ChangelogPage } from '../components/changelog-page'
-
-const DESCRIPTION = 'What changed in every stable release of Soonlane.'
 
 export const Route = createFileRoute('/changelog')({
 	loader: async () => {
@@ -18,8 +21,8 @@ export const Route = createFileRoute('/changelog')({
 		const { meta, links } = buildPageHead({
 			title: `Changelog · ${SITE_NAME}`,
 			description: latest
-				? `${DESCRIPTION} The latest is ${latest.version}, released ${formatDayMonthYear(latest.date)}.`
-				: DESCRIPTION,
+				? `${CHANGELOG_DESCRIPTION} The latest is ${latest.version}, released ${formatDayMonthYear(latest.date)}.`
+				: CHANGELOG_DESCRIPTION,
 			path: '/changelog',
 		})
 
@@ -29,9 +32,9 @@ export const Route = createFileRoute('/changelog')({
 				...links,
 				{
 					rel: 'alternate',
-					type: 'application/atom+xml',
-					title: `${SITE_NAME} releases`,
-					href: `${RELEASES_URL}.atom`,
+					type: 'application/rss+xml',
+					title: CHANGELOG_FEED_TITLE,
+					href: CHANGELOG_RSS_PATH,
 				},
 			],
 		}

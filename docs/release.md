@@ -62,7 +62,7 @@ A personal developer account reaches production only after a closed test with at
 
 The build reads `version.json` and the commit: `RAILWAY_GIT_COMMIT_SHA` on Railway's GitHub deploys, `commit.env` on staging deploys, `dev` locally. `system.health` returns `{ version, commit }`, and the sidebar footer shows `vX.Y.Z · <short sha>` with a link to that version's section on `/changelog` (GitHub Releases for prerelease versions).
 
-`/changelog` is prerendered from `CHANGELOG.md` when `apps/landing` builds; a line outside the format below fails the build. Nightlies are listed only on GitHub Releases.
+`/changelog` and its feed `/changelog/rss.xml` are prerendered from `CHANGELOG.md` when `apps/landing` builds; a line outside the format below fails the build. Nightlies are listed only on GitHub Releases.
 
 ## Changelog format
 
