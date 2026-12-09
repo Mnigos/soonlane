@@ -185,6 +185,7 @@ export default defineConfig({
 		{
 			files: [
 				'scripts/**',
+				'apps/api/scripts/**',
 				'apps/web/scripts/**',
 				'apps/landing/scripts/**',
 				'packages/db/scripts/**',

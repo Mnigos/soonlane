@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "bunx --bun vite dev --port 3000 --strictPort",
-    "build": "bunx --bun vite build && bun scripts/check-server.ts",
+    "build": "SENTRY_CLI_NO_TELEMETRY=1 SENTRY_CLI_NO_UPDATE_CHECK=1 bunx --bun vite build && bun scripts/check-server.ts",
     "start": "bun .output/server/index.mjs",
     "typecheck": "tsc --noEmit"
   },
