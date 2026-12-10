@@ -1,4 +1,7 @@
-import { MCP_ACCOUNT_CHANGED } from './mcp-authorization.constants'
+import {
+	MCP_ACCOUNT_CHANGED,
+	MCP_REFUSAL_ERRORS,
+} from './mcp-authorization.constants'
 
 /**
  * The host an agent proved it owns, or `undefined` for one it did not.
@@ -18,6 +21,11 @@ export function isRefusedMcpClientRequest(error: unknown) {
 		'error' in error &&
 		error.error === 'invalid_signature'
 	)
+}
+
+/** Whether `/login`'s `error` is the authorization server refusing an agent's request it could not answer the agent about. */
+export function isRefusedMcpAuthorization(error: string | undefined) {
+	return error !== undefined && MCP_REFUSAL_ERRORS.has(error)
 }
 
 /** Whether the API refused an Allow page answer because the session now holds another account than the page showed. */

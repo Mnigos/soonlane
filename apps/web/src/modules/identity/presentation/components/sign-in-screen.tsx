@@ -2,6 +2,7 @@ import { GOOGLE_LINK_REFUSED } from '@soonlane/auth'
 import type { GoogleSignInRedirects } from '@soonlane/auth/client'
 import type { SignInMethods } from '@soonlane/contracts'
 import { ACCESS_ERROR_MESSAGES } from '@soonlane/domain'
+import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { LANDING_ORIGIN } from '@/modules/hosting/presentation/hosting.constants'
 import { EMAIL_CODE_COPY } from '../email-code-copy.constants'
@@ -14,6 +15,17 @@ const BROKEN_MCP_LINK =
 	"This link isn't working. Go back to your app and try again."
 const PLAIN_LOGIN_LINK = 'Log in to Soonlane'
 const LEGAL_LINK_CLASS = 'text-foreground underline underline-offset-2'
+const QUIET_LINK_CLASS =
+	'self-start text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground'
+const MCP_REFUSAL_COPY = {
+	heading: "Couldn't connect your agent",
+	text: 'Go back to it and start again.',
+	appLink: 'Go to your tasks',
+}
+/** The params Better Auth appends to an error callback; an earlier failure's are dropped so the next one is not doubled, unless the agent signed them. */
+const CALLBACK_ERROR_PARAMS = ['error', 'error_description']
+/** The param that names the ones the provider signed. */
+const SIGNED_NAMES_PARAM = 'ba_param'
 
 const DESCRIPTIONS = {
 	both: 'Continue with Google or your email. New to Soonlane? This creates your account.',
@@ -23,13 +35,29 @@ const DESCRIPTIONS = {
 		'Continue with your email. New to Soonlane? This creates your account.',
 }
 
-function toErrorMessage(oauthError: string) {
+function toErrorMessage(oauthError: string, isMcpRefusal: boolean) {
+	if (isMcpRefusal)
+		return `${MCP_REFUSAL_COPY.heading}. ${MCP_REFUSAL_COPY.text}`
 	if (oauthError === 'SIGN_UPS_CLOSED')
 		return ACCESS_ERROR_MESSAGES.SIGN_UPS_CLOSED
 
 	return oauthError === GOOGLE_LINK_REFUSED
 		? EMAIL_CODE_COPY.googleLinkRefused
 		: SIGN_IN_FAILED
+}
+
+/**
+ * Google's redirects for an agent's sign-in: a failure returns to this page with the agent's signed request, read from the address bar
+ * as the provider signed it (ADR 0020), so the next try still ends on the Allow page.
+ */
+function toMcpSignInRedirects(): GoogleSignInRedirects {
+	const query = new URLSearchParams(window.location.search)
+	const signedNames = query.getAll(SIGNED_NAMES_PARAM)
+
+	for (const param of CALLBACK_ERROR_PARAMS)
+		if (!signedNames.includes(param)) query.delete(param)
+
+	return { ...LOGIN_REDIRECTS, errorCallbackURL: `/login?${query}` }
 }
 
 /**
@@ -42,11 +70,17 @@ export interface McpSignIn {
 	picksAccount: boolean
 }
 
+/** The authorization server refused an agent's request without telling the agent, so the page says so; signed in, it is all the page shows. */
+export interface McpRefusal {
+	isSignedIn: boolean
+}
+
 interface SignInScreenProps {
 	methods: SignInMethods
 	oauthError?: string
 	isAccountDeleted?: boolean
 	mcpSignIn?: McpSignIn
+	mcpRefusal?: McpRefusal
 	redirects?: GoogleSignInRedirects
 	loginHint?: string
 	fresh?: boolean
@@ -57,12 +91,25 @@ export function SignInScreen({
 	oauthError,
 	isAccountDeleted = false,
 	mcpSignIn,
+	mcpRefusal,
 	redirects = LOGIN_REDIRECTS,
 	loginHint,
 	fresh = false,
 }: Readonly<SignInScreenProps>) {
 	const [hasExpired, setHasExpired] = useState(mcpSignIn?.isExpired ?? false)
 	const expire = mcpSignIn && (() => setHasExpired(true))
+
+	if (mcpRefusal?.isSignedIn)
+		return (
+			<SignInLayout
+				description={MCP_REFUSAL_COPY.text}
+				heading={MCP_REFUSAL_COPY.heading}
+			>
+				<Link className={QUIET_LINK_CLASS} to="/">
+					{MCP_REFUSAL_COPY.appLink}
+				</Link>
+			</SignInLayout>
+		)
 
 	if (hasExpired)
 		return (
@@ -71,10 +118,7 @@ export function SignInScreen({
 					{BROKEN_MCP_LINK}
 				</p>
 
-				<a
-					className="self-start text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"
-					href="/login"
-				>
+				<a className={QUIET_LINK_CLASS} href="/login">
 					{PLAIN_LOGIN_LINK}
 				</a>
 			</SignInLayout>
@@ -105,7 +149,7 @@ export function SignInScreen({
 						fresh={fresh}
 						loginHint={loginHint}
 						onMcpClientRequestRefused={expire}
-						redirects={redirects}
+						redirects={() => (mcpSignIn ? toMcpSignInRedirects() : redirects)}
 						selectAccount={mcpSignIn?.picksAccount}
 					/>
 				)}
@@ -150,7 +194,7 @@ export function SignInScreen({
 
 			{oauthError && (
 				<p className="text-sm font-medium text-danger" role="alert">
-					{toErrorMessage(oauthError)}
+					{toErrorMessage(oauthError, mcpRefusal !== undefined)}
 				</p>
 			)}
 		</SignInLayout>

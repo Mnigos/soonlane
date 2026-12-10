@@ -70,10 +70,10 @@ export function DeleteAccountDialog({
 							<ContinueWithGoogle
 								fresh
 								loginHint={email}
-								redirects={{
+								redirects={() => ({
 									callbackURL: reopenURL,
 									errorCallbackURL: reopenURL,
-								}}
+								})}
 							/>
 						)}
 					</div>
