@@ -19,11 +19,23 @@ function isEncryptedOrLoopback(url: string) {
 }
 
 /** Sentry's org token, which Rethrows mints: `sntrys_`, the base64 claims, `_`, the secret. */
-const ORG_TOKEN_CLAIMS = /^sntrys_([\d+/=A-Za-z]+)_/u
+const ORG_TOKEN_PREFIX = 'sntrys_'
+const UNREADABLE_TOKEN_MESSAGE =
+	'SENTRY_AUTH_TOKEN starts with sntrys_ but its claims have no readable URL, so the build cannot check where the upload clients would send it (docs/error-reporting.md)'
 
-function parseClaims(encoded: string): unknown {
+/** The claims are what lies between the prefix and the last `_`: base64url uses `_` too, the secret never does. */
+function decodeClaims(authToken: string): unknown {
+	const body = authToken.slice(ORG_TOKEN_PREFIX.length)
+	const separator = body.lastIndexOf('_')
+
+	if (separator <= 0) return undefined
+
 	try {
-		return JSON.parse(atob(encoded))
+		return JSON.parse(
+			new TextDecoder('utf-8', { fatal: true }).decode(
+				Buffer.from(body.slice(0, separator), 'base64')
+			)
+		)
 	} catch {
 		return undefined
 	}
@@ -31,29 +43,32 @@ function parseClaims(encoded: string): unknown {
 
 /**
  * The origin in an org token's claims, which are not secret. sentry-cli sends the token there even when `--url` names
- * another host, and the Vite plugin refuses such a host, so the build checks that `SENTRY_URL` is that origin.
+ * another host, and the Vite plugin refuses such a host, so the build checks that `SENTRY_URL` is that origin. The
+ * claims decode as the upload clients decode them, base64 in either alphabet to UTF-8. An org token whose claims hold
+ * no URL throws, with a message that contains no part of the token. Any other token (a user token, `sntryu_`) carries
+ * no claims, so there is nothing to compare and this returns `undefined`.
  */
 function readTokenOrigin(authToken: string) {
-	const encoded = ORG_TOKEN_CLAIMS.exec(authToken)?.[1]
-	const claims = encoded ? parseClaims(encoded) : undefined
+	if (!authToken.startsWith(ORG_TOKEN_PREFIX)) return undefined
 
-	if (
-		typeof claims !== 'object' ||
-		claims === null ||
-		!('url' in claims) ||
-		typeof claims.url !== 'string'
-	)
-		return undefined
+	const claims = decodeClaims(authToken)
+	const url =
+		typeof claims === 'object' && claims !== null && 'url' in claims
+			? claims.url
+			: undefined
+	const origin = typeof url === 'string' ? URL.parse(url)?.origin : undefined
 
-	return URL.parse(claims.url)?.origin
+	if (!origin || origin === 'null') throw new Error(UNREADABLE_TOKEN_MESSAGE)
+
+	return origin
 }
 
 /**
  * The upload settings when `SENTRY_AUTH_TOKEN` is set, and `undefined` without it, so a build without the token emits
  * no source maps and uploads nothing. Fails the build when `SOURCEMAPS_REQUIRED=1` has no token, and when the token
  * has no URL, organization or project, so it never goes to sentry.io, the upload clients' default, when the URL is
- * plain `http:` to another host, and when it is not the URL the token was minted for (docs/error-reporting.md,
- * "Source maps"). The errors name variables, never the token.
+ * plain `http:` to another host, when it is not the URL the token was minted for, and when an org token's claims hold
+ * no readable URL (docs/error-reporting.md, "Source maps"). The errors name variables, never the token.
  */
 export function readSourceMapUpload(): SourceMapUpload | undefined {
 	const {
