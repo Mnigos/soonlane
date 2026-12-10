@@ -10,6 +10,7 @@ import { AppConfig } from '../config/app.config'
 import { RPC_PREFIX } from '../rpc/rpc-prefix.constants'
 import { createRpcContext } from '../rpc/rpc.context'
 import { createRpcHandler } from '../rpc/rpc.handler'
+import { toStagingFailure } from '../staging/staging-failure.errors'
 import { withClientIp } from './client-ip.helper'
 import { withCors, withIngestCors } from './cors.helper'
 
@@ -30,6 +31,7 @@ const IDLE_TIMEOUT_SECONDS = 60
  * `/ingest` forwards the app's and the landing's PostHog requests (`withIngestCors`) and answers 404 without a PostHog key.
  * The agents' discovery documents live at the host root, outside `/api/auth`; Better Auth answers them before its base path check.
  * `/mcp` serves MCP clients, never browsers, so it takes neither CORS nor the client IP.
+ * On staging only, `/staging/throw/<id>`, `staging.fail` and the calendar feed's failure header fail on purpose for the error reporting runbook.
  */
 export const HttpServerLive = Layer.effectDiscard(
 	Effect.gen(function* () {
@@ -44,6 +46,7 @@ export const HttpServerLive = Layer.effectDiscard(
 			posthogKey,
 		} = yield* AppConfig
 		const services = yield* Effect.context<AppServices>()
+		const isStaging = environment === 'staging'
 		const auth = Context.get(services, Auth)
 		const forBrowser = (handle: (request: Request) => Promise<Response>) =>
 			withCors(
@@ -72,7 +75,8 @@ export const HttpServerLive = Layer.effectDiscard(
 								Context.get(services, Analytics).captureException(error)
 							)
 						)
-					)
+					),
+				isStaging
 			)
 		)
 		const handleIngest = posthogKey
@@ -104,12 +108,22 @@ export const HttpServerLive = Layer.effectDiscard(
 							MCP_DISCOVERY_PATHS.map(path => [path, handleAuth])
 						),
 						[`${RPC_PREFIX}/*`]: handleRpc,
-						'/calendar/*': createCalendarFeedHandler(services),
+						'/calendar/*': createCalendarFeedHandler(services, isStaging),
 						[MCP_PATH]: createMcpRequestHandler(services),
 						'/ingest/*': {
 							GET: handleIngest,
 							POST: handleIngest,
 							OPTIONS: handleIngest,
+						},
+						// On staging, a throw outside Effect that only Sentry's `Bun.serve` instrumentation reports (docs/error-reporting.md).
+						'/staging/throw/:id': request => {
+							const failure = isStaging
+								? toStagingFailure(request.params.id)
+								: undefined
+
+							if (!failure) return new Response(null, { status: 404 })
+
+							throw failure
 						},
 					},
 					fetch: () => new Response(null, { status: 404 }),

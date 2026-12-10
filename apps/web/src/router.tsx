@@ -1,4 +1,5 @@
 import type { RPCJsonSerialization } from '@orpc/client'
+import { captureException as reportError } from '@sentry/tanstackstart-react'
 import {
 	capture,
 	captureException,
@@ -75,8 +76,11 @@ export function getRouter() {
 		defaultErrorComponent: ({ error }) => (
 			<RouteError className="flex-1 py-16" error={error} />
 		),
+		// Errors a route boundary catches reach no global handler, so both tools get them here; Sentry's own
+		// `onCaughtError` handler would report them a second time.
 		defaultOnCatch: error => {
 			captureException(error)
+			reportError(error)
 			void recoverFromChunkError(error)
 		},
 		Wrap: ({ children }) => (
