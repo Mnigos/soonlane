@@ -11,6 +11,7 @@ import {
 	serveMcpRequest,
 	refreshStoredOAuthToken,
 } from '@soonlane/auth/server'
+import { findDriverErrorCode } from '@soonlane/db'
 import { userIdSchema } from '@soonlane/domain'
 import { Effect, Layer, Redacted } from 'effect'
 import {
@@ -22,7 +23,6 @@ import { toErrorName } from '@/modules/analytics/domain/error-name.helper'
 import { BillingService } from '@/modules/billing/application/billing.service'
 import { Email } from '@/modules/email/application/email.port'
 import { AppConfig } from '@/platform/config/app.config'
-import { findDriverErrorCode } from '@/platform/db/db.errors'
 import { Db } from '@/platform/db/db.layer'
 import { Auth } from '../application/auth.port'
 
@@ -85,6 +85,8 @@ export const BetterAuthLive = Layer.effect(
 			},
 			log: (level, ...message) =>
 				Effect.runSyncWith(context)(LOG_BY_LEVEL[level](...message)),
+			captureError: error =>
+				Effect.runSyncWith(context)(analytics.captureException(error)),
 			events: {
 				userCreated: async ({ id, createdAt }, headers) =>
 					await Effect.runPromiseWith(context)(

@@ -52,6 +52,9 @@ export interface CreateAuthOptions {
 	todoist?: OAuthClientOptions
 	/** Unset, Linear cannot be linked. */
 	linear?: OAuthClientOptions
+	/** Receives every argument already redacted (`redactLogArgument`). */
 	log: AuthLogger
+	/** Receives each database error (a failed query, or an error with a SQLSTATE or Node code) that Better Auth logs at level `error`, unredacted: report it by name and stack frames only, never its message. */
+	captureError: (error: Error) => void
 	events: AuthEvents
 }
