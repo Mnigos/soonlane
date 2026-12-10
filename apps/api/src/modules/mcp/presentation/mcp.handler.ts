@@ -1,4 +1,5 @@
 import { createMcpHandler } from '@modelcontextprotocol/server'
+import { findDriverErrorCode } from '@soonlane/db'
 import { Cause, Context, Effect, Exit } from 'effect'
 import {
 	type McpAccessToken,
@@ -6,7 +7,7 @@ import {
 } from '@/modules/identity/application/auth.port'
 import type { AppServices } from '@/platform/app.runtime'
 import { AppConfig } from '@/platform/config/app.config'
-import { DbError, findDriverErrorCode } from '@/platform/db/db.errors'
+import { DbError } from '@/platform/db/db.errors'
 import { McpService } from '../application/mcp.service'
 import {
 	McpClientNotConnected,

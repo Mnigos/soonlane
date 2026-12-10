@@ -1,3 +1,4 @@
+import { findDriverErrorCode } from '@soonlane/db'
 import { drizzle } from 'drizzle-orm/node-postgres'
 import { Context, Effect, Layer, Redacted } from 'effect'
 import { Pool } from 'pg'
@@ -8,7 +9,7 @@ import {
 	QUERY_TIMEOUT_MS,
 	TRANSACTION_RETRIES,
 } from './db.constants'
-import { DbError, findDriverErrorCode, isTransactionAbort } from './db.errors'
+import { DbError, isTransactionAbort } from './db.errors'
 
 export type Database = ReturnType<typeof createDatabase>
 export type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0]

@@ -1,5 +1,6 @@
 import { ORPCError } from '@orpc/server'
-import { DbError, findDriverErrorCode } from '../db/db.errors'
+import { findDriverErrorCode } from '@soonlane/db'
+import { DbError } from '../db/db.errors'
 
 export interface ContractDomainError {
 	readonly _tag: string

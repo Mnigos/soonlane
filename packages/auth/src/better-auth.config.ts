@@ -29,7 +29,7 @@ import {
 import { refuseUnvouchedGoogleLink } from './google-link.handler'
 import { linearLink } from './linear-link.handler'
 import { LINEAR_PROVIDER_ID } from './linear.constants'
-import { redactLogArgument } from './log-redaction.helper'
+import { createRedactingLogger } from './log-redaction.helper'
 import {
 	MCP_AUTHORIZATION_SCHEMA,
 	mcpAuthorization,
@@ -144,14 +144,7 @@ export function createAuth(options: CreateAuthOptions) {
 
 	return betterAuth({
 		appName: 'Soonlane',
-		logger: {
-			log: (level, message, ...args: unknown[]) =>
-				options.log(
-					level,
-					`[Better Auth] ${String(redactLogArgument(message))}`,
-					...args.map(redactLogArgument)
-				),
-		},
+		logger: createRedactingLogger(options.log, options.captureError),
 		secret: options.secret,
 		baseURL: options.baseUrl,
 		basePath: AUTH_BASE_PATH,

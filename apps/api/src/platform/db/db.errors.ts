@@ -1,3 +1,4 @@
+import { findDriverErrorCode } from '@soonlane/db'
 import { Data } from 'effect'
 
 export class DbError extends Data.TaggedError('DbError')<{
@@ -9,8 +10,6 @@ const UNIQUE_VIOLATION_CODE = '23505'
 const FOREIGN_KEY_VIOLATION_CODE = '23503'
 const CHECK_VIOLATION_CODE = '23514'
 const TRANSACTION_ABORT_CODES = new Set(['40001', '40P01'])
-/** A SQLSTATE or Node code; any other `code` (free text from a third-party error) never reaches a log. */
-const ERROR_CODE_PATTERN = /^[0-9A-Z_]{2,40}$/u
 
 function hasViolation(
 	cause: unknown,
@@ -42,19 +41,6 @@ export function isForeignKeyViolation(error: DbError, constraint: string) {
 /** A write another request made invalid in the meantime, e.g. by clearing a field the check needs. */
 export function isCheckViolation(error: DbError, constraint: string) {
 	return hasViolation(error.cause, CHECK_VIOLATION_CODE, constraint)
-}
-
-/** The first `code` down the cause chain: a Postgres SQLSTATE such as `42P01` or a Node code such as `ECONNREFUSED`. Drizzle wraps the driver error, so it can sit several causes deep. */
-export function findDriverErrorCode(cause: unknown): string | undefined {
-	if (typeof cause !== 'object' || cause === null) return undefined
-	if (
-		'code' in cause &&
-		typeof cause.code === 'string' &&
-		ERROR_CODE_PATTERN.test(cause.code)
-	)
-		return cause.code
-
-	return 'cause' in cause ? findDriverErrorCode(cause.cause) : undefined
 }
 
 /** A transaction Postgres rolled back as a serialization failure (`40001`) or to break a deadlock (`40P01`); run again, it can succeed. */
