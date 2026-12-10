@@ -63,12 +63,19 @@ const BROWSER_SAFE_PLATFORM_FILES = [
  * composes the ssr maps into Nitro's and deletes every `.map` after the upload. Rethrows has no release endpoints, so
  * the release calls are off, and a failed upload throws, which fails the build. The release is the commit the SDKs
  * send; `inject: false` keeps it out of the server entry, where the SDKs already set it. The plugin's other build
- * steps are off too, so with the token the bundles change only by their debug IDs.
+ * steps are off too, so with the token the bundles change by their debug IDs and, in the server entry, by the
+ * plugin's tunnel call, which changes nothing at run time (docs/error-reporting.md). Under `NODE_ENV=development` the
+ * plugin skips the upload without an error, so that build fails here.
  */
 function sourceMapUploadPlugins() {
 	const upload = readSourceMapUpload()
 
 	if (!upload) return []
+
+	if (process.env.NODE_ENV === 'development')
+		throw new Error(
+			'SENTRY_AUTH_TOKEN is set and NODE_ENV is development, where the source map plugin uploads nothing (docs/error-reporting.md)'
+		)
 
 	return sentryTanstackStart({
 		sentryUrl: upload.url,
