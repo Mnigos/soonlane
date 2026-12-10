@@ -10,16 +10,12 @@ import {
 
 /**
  * Bundles the API into `dist`, inlining `APP_COMMIT` only from `commit.env`. With `SENTRY_AUTH_TOKEN` it also writes
- * external source maps, injects debug IDs with sentry-cli, uploads the maps to Rethrows; a failed step fails the
- * build. Every exit deletes the `.map` files from `dist`, so a failed upload leaves none behind.
+ * external source maps, injects debug IDs with sentry-cli, checks that every bundle registers its ID, and uploads the
+ * maps to Rethrows; a failed step fails the build. Without the token it never looks for sentry-cli. Every exit deletes
+ * the `.map` files from `dist`, so a failed upload leaves none behind.
  */
 const APP_DIRECTORY = path.resolve(import.meta.dir, '..')
 const OUT_DIRECTORY = path.join(APP_DIRECTORY, 'dist')
-/**
- * The pinned `@sentry/cli`'s native binary. Its Node wrapper exits 0 when the binary dies from a signal, and
- * Railpack's image has no Node for the wrapper's shebang.
- */
-const SENTRY_CLI = SentryCli.getPath()
 /** Rethrows answers "Too many uploads in progress" while two other uploads run, and sentry-cli does not retry it. */
 const UPLOAD_ATTEMPTS = 3
 const UPLOAD_RETRY_DELAY_MS = 15_000
@@ -29,6 +25,8 @@ const UPLOAD_RETRY_DELAY_MS = 15_000
  * time. Without the line, sentry-cli injects the snippet and keeps the ID already in the map.
  */
 const BUN_DEBUG_ID_LINE = /\n\/\/# debugId=[\dA-Fa-f-]+\n?$/u
+/** sentry-cli's snippet that registers a bundle's debug ID with the SDK at run time. */
+const DEBUG_ID_REGISTRATION = '_sentryDebugIds[n]="'
 const upload = readSourceMapUpload()
 /** A commit inherited from the shell would win over `commit.env`. */
 const { APP_COMMIT: _inheritedCommit, ...buildEnv } = process.env
@@ -74,13 +72,62 @@ async function dropBunDebugIds() {
 	}
 }
 
+/** The debug ID Bun wrote into a map and sentry-cli keeps there. */
+async function readDebugId(mapPath: string) {
+	const map: unknown = await Bun.file(mapPath).json()
+
+	if (typeof map !== 'object' || map === null || !('debugId' in map))
+		return undefined
+
+	return typeof map.debugId === 'string' ? map.debugId : undefined
+}
+
+/**
+ * Whether every `.js` with a `.map` beside it registers the map's debug ID through sentry-cli's snippet, and at least
+ * one does. Bun's debug ID line in another form survives `dropBunDebugIds`, sentry-cli then skips the file, and only
+ * this check notices.
+ */
+async function registersDebugIds() {
+	const scripts = await Array.fromAsync(
+		new Bun.Glob('**/*.js').scan(OUT_DIRECTORY)
+	)
+	const mapped = scripts.filter(file =>
+		existsSync(path.join(OUT_DIRECTORY, `${file}.map`))
+	)
+	const registered = await Promise.all(
+		mapped.map(async file => {
+			const filePath = path.join(OUT_DIRECTORY, file)
+			const debugId = await readDebugId(`${filePath}.map`)
+			const code = await Bun.file(filePath).text()
+
+			return (
+				debugId !== undefined &&
+				code.includes(`${DEBUG_ID_REGISTRATION}${debugId}"`)
+			)
+		})
+	)
+
+	if (mapped.length > 0 && registered.every(Boolean)) return true
+
+	console.error(
+		"Expected every .js in dist with a .map to register its debug ID through sentry-cli's snippet after sourcemaps inject; Bun's debug ID line may have taken another form"
+	)
+
+	return false
+}
+
+/**
+ * Runs the pinned `@sentry/cli`'s native binary, resolved here so a build without the token never looks for it. Its
+ * Node wrapper exits 0 when the binary dies from a signal, and Railpack's image has no Node for the wrapper's shebang.
+ */
 async function uploadMaps({ url, org, projects }: SourceMapUpload) {
 	const { commit } = readBuildInfo(new URL('..', import.meta.url))
-	const cli = [SENTRY_CLI, '--url', url, 'sourcemaps']
+	const cli = [SentryCli.getPath(), '--url', url, 'sourcemaps']
 
 	await dropBunDebugIds()
 
 	if (!(await run([...cli, 'inject', OUT_DIRECTORY], cliEnv))) return false
+	if (!(await registersDebugIds())) return false
 
 	return await runWithRetries([
 		...cli,
