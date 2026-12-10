@@ -44,6 +44,7 @@ export const BillingSubscriptionRepositoryLive = Layer.effect(
 								or(
 									isNull(billingSubscription.cancelAtPeriodEnd),
 									eq(billingSubscription.cancelAtPeriodEnd, false),
+									isNull(billingSubscription.periodEnd),
 									gt(billingSubscription.periodEnd, now)
 								)
 							)
