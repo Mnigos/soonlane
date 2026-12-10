@@ -72,7 +72,7 @@ To update, run `docker compose pull && docker compose up -d`. Data stays in the 
 | `packages/ui`               | Shared React primitives (`button`, `dialog`, `popover`, `menu`, `sidebar`, …) and `cn`.      |
 | `tooling/typescript-config` | tsconfig presets every workspace extends.                                                    |
 | `tooling/tailwind-config`   | Tailwind 4 theme and the dark design tokens.                                                 |
-| `tooling/vite-config`       | The build info (environment, version, commit) both Vite configs inline.                      |
+| `tooling/vite-config`       | Build info (environment, version, commit) and source map upload settings.                    |
 | `tooling/oxlint-plugin`     | `soonlane/*` lint rules for file names, spec pairing, hooks, repositories and style.         |
 
 Layout, package layering, request flow and the server boundary: [ARCHITECTURE.md](ARCHITECTURE.md). Product and design: [PRODUCT.md](PRODUCT.md), [DESIGN.md](DESIGN.md). Rules for file names, layering and tests: [AGENTS.md](AGENTS.md) and [apps/web/AGENTS.md](apps/web/AGENTS.md).

@@ -5,7 +5,8 @@ import path from 'node:path'
 /**
  * Starts the built server from a copy outside the repo, as Railway runs it, so
  * a module Nitro did not bundle cannot resolve from the workspace
- * node_modules, and checks what the hosting depends on: robots blocking every
+ * node_modules, and checks what the hosting depends on: no source map in the
+ * output, which the server would serve, robots blocking every
  * crawler on every host, the app at root paths, no public page, compression, the asset
  * cache headers, the health route, Android's asset links and the hand-off
  * pages' headers in any letter case.
@@ -52,6 +53,12 @@ async function waitForHealth(origin: string, deadline: number) {
 		`The server did not answer /health within ${START_TIMEOUT_MS} ms`
 	)
 }
+
+const outputFiles = await readdir(OUTPUT_DIR, { recursive: true })
+const maps = outputFiles.filter(name => name.endsWith('.map'))
+
+if (maps.length > 0)
+	throw new Error(`The build left source maps in .output: ${maps.join(', ')}`)
 
 const assets = await readdir(path.join(OUTPUT_DIR, 'public/assets'))
 const asset = assets.find(
@@ -135,6 +142,8 @@ const CASES: Case[] = [
 	},
 ]
 
+/** The source map upload token is for the build only; the started server, like Railway's, runs without it. */
+const { SENTRY_AUTH_TOKEN: _uploadToken, ...serverEnv } = process.env
 const copyDir = await mkdtemp(path.join(tmpdir(), 'soonlane-web-server-'))
 const port = await findFreePort()
 const origin = `http://127.0.0.1:${port}`
@@ -144,7 +153,7 @@ await cp(OUTPUT_DIR, path.join(copyDir, '.output'), { recursive: true })
 const server = Bun.spawn(['bun', '.output/server/index.mjs'], {
 	cwd: copyDir,
 	env: {
-		...process.env,
+		...serverEnv,
 		PORT: String(port),
 		ANDROID_CERT_FINGERPRINTS: ` ${FINGERPRINT.toLowerCase()}, not-a-hash`,
 	},

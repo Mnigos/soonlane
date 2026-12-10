@@ -62,6 +62,17 @@ const LANDING_WATCH_PATTERNS = [
 	'/bun.lock',
 	'/bunfig.toml',
 ]
+/**
+ * Read at build time, entered by hand per service: Rethrows' URL, organization and project, the upload token (sealed),
+ * and `SOURCEMAPS_REQUIRED=1` in production only, which fails a build without the token (docs/error-reporting.md).
+ */
+const SOURCE_MAP_UPLOAD_VARIABLES = {
+	SENTRY_URL: preserve(),
+	SENTRY_ORG: preserve(),
+	SENTRY_PROJECT: preserve(),
+	SENTRY_AUTH_TOKEN: preserve(),
+	SOURCEMAPS_REQUIRED: preserve(),
+}
 /** The GitHub source of production; staging has none, so only `railway up` from the deploy workflow deploys it. */
 const PRODUCTION_SOURCE = github('Mnigos/soonlane', {
 	branch: 'main',
@@ -94,6 +105,7 @@ export default defineRailway(ctx => {
 			watchPatterns: isProduction
 				? [
 						'/apps/api/**',
+						'/tooling/vite-config/**',
 						'/packages/analytics/**',
 						'/packages/auth/**',
 						'/packages/contracts/**',
@@ -108,8 +120,9 @@ export default defineRailway(ctx => {
 				: null,
 		},
 		// Runs where the private network is reachable; a failure keeps the previous deployment live.
-		preDeploy: 'bun packages/db/scripts/migrate.ts',
-		start: 'bun apps/api/dist/main.js',
+		preDeploy: 'env -u SENTRY_AUTH_TOKEN bun packages/db/scripts/migrate.ts',
+		// The source map upload token is a build variable; Railway also gives it to the running service.
+		start: 'env -u SENTRY_AUTH_TOKEN bun apps/api/dist/main.js',
 		healthcheck: '/health',
 		// Covers the server's 15 s drain plus the final flush of PostHog and Sentry, run together (`posthog-analytics.layer.ts`), before SIGKILL.
 		deploy: { drainingSeconds: 30 },
@@ -138,6 +151,7 @@ export default defineRailway(ctx => {
 			POSTHOG_PERSONAL_API_KEY: preserve(),
 			// Rethrows' server DSN, entered by hand (docs/error-reporting.md).
 			SENTRY_DSN: preserve(),
+			...SOURCE_MAP_UPLOAD_VARIABLES,
 			DESKTOP_MINIMUM_VERSION: preserve(),
 			MOBILE_MINIMUM_VERSION: preserve(),
 			TODOIST_CLIENT_ID: preserve(),
@@ -159,8 +173,9 @@ export default defineRailway(ctx => {
 			buildCommand: 'bun run --cwd apps/web build',
 			watchPatterns: isProduction ? WEB_WATCH_PATTERNS : null,
 		},
-		// Railpack sets CI=true at run time, which turns off the server's graceful shutdown.
-		start: 'env -u CI bun apps/web/.output/server/index.mjs',
+		// Railpack sets CI=true at run time, which turns off the server's graceful shutdown. The source map upload token is a build variable; Railway also gives it to the running service.
+		start:
+			'env -u CI -u SENTRY_AUTH_TOKEN bun apps/web/.output/server/index.mjs',
 		healthcheck: '/health',
 		// Covers the server's 15 s graceful close (SERVER_SHUTDOWN_TIMEOUT) and its 5 s forced close before SIGKILL.
 		deploy: { drainingSeconds: 30 },
@@ -181,6 +196,7 @@ export default defineRailway(ctx => {
 			// Rethrows' DSNs, entered by hand: the browser's at build time, the server's at start (docs/error-reporting.md).
 			VITE_SENTRY_DSN: preserve(),
 			SENTRY_DSN: preserve(),
+			...SOURCE_MAP_UPLOAD_VARIABLES,
 			// Read per request: the SHA-256 of the Android signing certificates `assetlinks.json` lists, entered by hand.
 			ANDROID_CERT_FINGERPRINTS: preserve(),
 		},

@@ -1,4 +1,6 @@
+import { sentryTanstackStart } from '@sentry/tanstackstart-react/vite'
 import { readBuildInfo } from '@soonlane/vite-config/build-info'
+import { readSourceMapUpload } from '@soonlane/vite-config/source-map-upload'
 import tailwindcss from '@tailwindcss/vite'
 import { tanstackStart } from '@tanstack/react-start/plugin/vite'
 import react from '@vitejs/plugin-react'
@@ -6,7 +8,9 @@ import { nitro } from 'nitro/vite'
 import { defineConfig } from 'vite'
 import { routes } from './src/routes'
 
-const { environment, define } = readBuildInfo(new URL('.', import.meta.url))
+const { environment, commit, define } = readBuildInfo(
+	new URL('.', import.meta.url)
+)
 
 /**
  * Without the API's origin or the cookie prefix, deployed pages call no API and look signed out, and without the landing's origin the links to the public pages go nowhere, so only development may fall back.
@@ -53,6 +57,47 @@ const BROWSER_SAFE_PLATFORM_FILES = [
 	'**/platform/rpc/rpc-serializer.constants.ts',
 ]
 
+/**
+ * Uploads the client's and the server's source maps to Rethrows, last among the plugins, and nothing without
+ * `SENTRY_AUTH_TOKEN`, so that build is the same as one without Sentry's plugin. The plugin turns on hidden maps,
+ * composes the ssr maps into Nitro's and deletes every `.map` after the upload. Rethrows has no release endpoints, so
+ * the release calls are off, and a failed upload throws, which fails the build. The release is the commit the SDKs
+ * send; `inject: false` keeps it out of the server entry, where the SDKs already set it. The plugin's other build
+ * steps are off too, so with the token the bundles change by their debug IDs and, in the server entry, by the
+ * plugin's tunnel call, which changes nothing at run time (docs/error-reporting.md). Under `NODE_ENV=development` the
+ * plugin skips the upload without an error, so that build fails here.
+ */
+function sourceMapUploadPlugins() {
+	const upload = readSourceMapUpload()
+
+	if (!upload) return []
+
+	if (process.env.NODE_ENV === 'development')
+		throw new Error(
+			'SENTRY_AUTH_TOKEN is set and NODE_ENV is development, where the source map plugin uploads nothing (docs/error-reporting.md)'
+		)
+
+	return sentryTanstackStart({
+		sentryUrl: upload.url,
+		org: upload.org,
+		project: upload.projects,
+		authToken: upload.authToken,
+		telemetry: false,
+		errorHandler: error => {
+			throw error
+		},
+		release: {
+			name: commit,
+			inject: false,
+			create: false,
+			finalize: false,
+			setCommits: false,
+		},
+		autoInstrumentMiddleware: false,
+		buildTimeInstrumentation: false,
+	})
+}
+
 export default defineConfig(({ command }) => ({
 	define,
 	plugins: [
@@ -86,6 +131,7 @@ export default defineConfig(({ command }) => ({
 			},
 		}),
 		react(),
+		...(command === 'build' ? sourceMapUploadPlugins() : []),
 	],
 	resolve: {
 		tsconfigPaths: true,

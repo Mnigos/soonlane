@@ -16,7 +16,12 @@
         "VITE_POSTHOG_KEY",
         "VITE_API_URL",
         "VITE_LANDING_URL",
-        "VITE_AUTH_COOKIE_PREFIX"
+        "VITE_AUTH_COOKIE_PREFIX",
+        "SENTRY_URL",
+        "SENTRY_ORG",
+        "SENTRY_PROJECT",
+        "SOURCEMAPS_REQUIRED",
+        "SENTRY_AUTH_TOKEN"
       ]
     },
     "typecheck": {
