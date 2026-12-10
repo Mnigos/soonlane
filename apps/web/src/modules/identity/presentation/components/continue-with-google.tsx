@@ -16,7 +16,8 @@ import { GoogleIcon } from './google-icon'
 export const SIGN_IN_FAILED = 'Sign-in failed. Try again.'
 
 interface ContinueWithGoogleProps {
-	redirects: GoogleSignInRedirects
+	/** Read when the button is pressed, so an agent's sign-in can return to the address the browser holds. */
+	redirects: () => GoogleSignInRedirects
 	loginHint?: string
 	fresh?: boolean
 	selectAccount?: boolean
@@ -33,7 +34,7 @@ export function ContinueWithGoogle({
 }: Readonly<ContinueWithGoogleProps>) {
 	const { mutate, isPending, isSuccess, error } = useMutation({
 		mutationFn: async () => {
-			const { error: signInError } = await signInWithGoogle(redirects, {
+			const { error: signInError } = await signInWithGoogle(redirects(), {
 				loginHint,
 				fresh,
 				selectAccount,

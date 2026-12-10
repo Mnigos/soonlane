@@ -1,3 +1,4 @@
+import { isRefusedMcpAuthorization } from '@soonlane/auth'
 import { createFileRoute, redirect } from '@tanstack/react-router'
 import { z } from 'zod'
 import { hasExpiredOnServer } from '@/modules/mcp/presentation/helpers/mcp-client-request.helper'
@@ -17,11 +18,16 @@ export const Route = createFileRoute('/_session/login')({
 	validateSearch: loginSearchSchema,
 	beforeLoad: ({ context, search }) => {
 		const isMcpSignIn = search.sig !== undefined
+		const isMcpRefusal = !isMcpSignIn && isRefusedMcpAuthorization(search.error)
 
-		// An agent may ask a signed-in user to sign in again (`prompt=login`).
-		if (context.me.user && !isMcpSignIn) throw redirect({ to: '/' })
+		// An agent may ask a signed-in user to sign in again (`prompt=login`), and a refused agent's request is explained to them.
+		if (context.me.user && !(isMcpSignIn || isMcpRefusal))
+			throw redirect({ to: '/' })
 
 		return {
+			mcpRefusal: isMcpRefusal
+				? { isSignedIn: context.me.user !== null }
+				: undefined,
 			mcpSignIn: isMcpSignIn
 				? {
 						isExpired: hasExpiredOnServer(
@@ -43,11 +49,12 @@ export const Route = createFileRoute('/_session/login')({
 
 function LoginRoute() {
 	const { error, deleted } = Route.useSearch()
-	const { mcpSignIn } = Route.useRouteContext()
+	const { mcpSignIn, mcpRefusal } = Route.useRouteContext()
 	const methods = Route.useLoaderData()
 
 	return (
 		<SignInScreen
+			mcpRefusal={mcpRefusal}
 			mcpSignIn={mcpSignIn}
 			isAccountDeleted={deleted}
 			methods={methods}
