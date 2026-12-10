@@ -32,16 +32,24 @@ const disabledAnalytics = Analytics.of({
 	deletePerson: () => Effect.void,
 })
 
+/** The stack's frames, read after the message the stack starts with, since a message line can also begin with `at `; none when the message is not found. */
+function toStackFrames(error: Error) {
+	const stack = error.stack ?? ''
+	const messageStart = stack.indexOf(error.message)
+
+	if (messageStart === -1) return []
+
+	return stack
+		.slice(messageStart + error.message.length)
+		.split('\n')
+		.filter(line => line.trimStart().startsWith('at '))
+}
+
 /** Name and stack frames only: driver errors embed SQL parameters such as session tokens. */
 function toSafeError(error: unknown) {
 	const name = toErrorName(error)
 	const safe = new Error(name)
-	const frames =
-		error instanceof Error
-			? (error.stack ?? '')
-					.split('\n')
-					.filter(line => line.trimStart().startsWith('at '))
-			: []
+	const frames = error instanceof Error ? toStackFrames(error) : []
 
 	safe.name = name
 	safe.stack = [name, ...frames].join('\n')
