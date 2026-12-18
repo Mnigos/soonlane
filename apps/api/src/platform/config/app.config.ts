@@ -17,6 +17,10 @@ import {
 	SchemaTransformation,
 } from 'effect'
 import versionFile from '../../../../../version.json' with { type: 'json' }
+import {
+	type AppleSignInConfig,
+	appleSignInConfig,
+} from './apple-sign-in.config'
 
 const originsSchema = Schema.String.pipe(
 	Schema.decodeTo(
@@ -92,6 +96,8 @@ export class AppConfig extends Context.Service<
 		readonly allowedEmails: readonly string[]
 		/** Unset, nobody signs in with Google. */
 		readonly google?: OAuthClientConfig
+		/** Unset, nobody signs in with Apple; only the iPhone app offers it. */
+		readonly apple?: AppleSignInConfig
 		/** Unset, nobody signs in with an email code, except in development, where the codes go to the log. */
 		readonly email?: EmailConfig
 		/** Unset, the review address gets a mailed code like any other. */
@@ -293,7 +299,7 @@ const emailConfig = Config.all({
 	})
 )
 
-/** Every setting but `ALLOWED_EMAILS`, `AUTH_COOKIE_DOMAIN`, the PostHog keys, the Google, Todoist, Linear, store review and Stripe pairs, the email group and the minimum app versions is required: a missing or malformed variable stops the start with its name, and so does a server with no way to sign in. */
+/** Every setting but `ALLOWED_EMAILS`, `AUTH_COOKIE_DOMAIN`, the PostHog keys, the Apple key, the Google, Todoist, Linear, store review and Stripe pairs, the email group and the minimum app versions is required: a missing or malformed variable stops the start with its name, and so does a server with no way to sign in. */
 const appConfig = Config.all({
 	port: Config.Port('PORT'),
 	environment: Config.NonEmptyString('APP_ENV'),
@@ -320,6 +326,7 @@ const appConfig = Config.all({
 		Config.map(parseAllowedEmails)
 	),
 	google: oauthClientConfig('GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'),
+	apple: appleSignInConfig,
 	email: emailConfig,
 	storeReview: storeReviewConfig,
 	proxySecret: Config.Redacted('API_PROXY_SECRET'),

@@ -13,4 +13,4 @@ export const TOO_MANY_CODES = 'TOO_MANY_CODES'
 export const GOOGLE_LINK_REFUSED = 'GOOGLE_LINK_REFUSED'
 
 /** The ways a user can prove themselves again before deleting the account; a `SESSION_EXPIRED` refusal of `/delete-user` lists the ones this server offers this user in `reauth`. */
-export type ReauthMethod = 'email' | 'google'
+export type ReauthMethod = 'email' | 'google' | 'apple'

@@ -1,4 +1,8 @@
 import type { BetterAuthOptions } from 'better-auth'
+import {
+	APPLE_LINK_REFUSED,
+	APPLE_PROVIDER_ID,
+} from './apple-sign-in.constants'
 import { GOOGLE_LINK_REFUSED } from './email-code.constants'
 
 type ValidateUserInfo = NonNullable<
@@ -23,15 +27,23 @@ function isVouchedByGoogle(profile: Record<string, unknown> = {}) {
 /**
  * Better Auth's `validateUserInfo`: a Google sign-in may link onto an account
  * it did not create, such as an email-code account with the same address,
- * only when Google vouches for that address. Every other case passes: new
- * users, returning Google users and Todoist links.
+ * only when Google vouches for that address; an Apple sign-in never does, as
+ * the user has no way to ask for it. Every other case passes: new users,
+ * returning Google and Apple users, and Todoist and Linear links.
  */
-export function refuseUnvouchedGoogleLink(
+export function refuseUnvouchedLink(
 	offersEmailCode: boolean
 ): ValidateUserInfo {
 	return ({ source }) => {
+		if (source.action !== 'link-account') return undefined
+		if (source.oauth?.providerId === APPLE_PROVIDER_ID)
+			return {
+				error: APPLE_LINK_REFUSED,
+				errorDescription: offersEmailCode
+					? 'This address already has a Soonlane account. Sign in with Google or an email code instead.'
+					: 'This address already has a Soonlane account. Sign in with Google instead.',
+			}
 		if (
-			source.action !== 'link-account' ||
 			source.oauth?.providerId !== 'google' ||
 			isVouchedByGoogle(source.oauth.profile)
 		)

@@ -16,6 +16,14 @@ import {
 	claimHandOff,
 	handOffFromBrowser,
 } from './android-hand-off.client'
+import {
+	currentEpoch,
+	dropOvertakenReply,
+	endSessionWith,
+	isOvertaken,
+	markRequest,
+	sessionEndsSettled,
+} from './session-boundary.client'
 import { openSignInSheet, SIGN_IN_RETURN_URL } from './sign-in-sheet.client'
 
 /** The API origin; the EAS profile or `.env.local` sets it. */
@@ -24,8 +32,6 @@ export const API_URL = process.env.EXPO_PUBLIC_API_URL
 const AUTH_COOKIE_PREFIX = process.env.EXPO_PUBLIC_AUTH_COOKIE_PREFIX
 /** Asks Google for a new login, as the web's fresh sign-in does; Google may still skip the password after its own risk check. */
 const FORCED_GOOGLE_LOGIN_PARAMS = { prompt: 'login', max_age: '0' }
-/** The requests a session end sends itself; their replies pass the boundary. */
-const SESSION_END_PATHS = ['/sign-out', '/delete-user']
 /** Better Auth's reply once the user is gone; with an email step configured it would answer 'Verification email sent' and delete nothing. */
 const USER_DELETED = 'User deleted'
 /** The deletion's identity check: never refreshes the session, so it stores nothing new on the server either. */
@@ -40,14 +46,8 @@ if (!API_URL || !AUTH_COOKIE_PREFIX)
 		'Set EXPO_PUBLIC_API_URL and EXPO_PUBLIC_AUTH_COOKIE_PREFIX (see apps/mobile/.env.example).'
 	)
 
-/** Bumped when a sign-out or an account deletion starts and when it ends; a reply to a request from another epoch is dropped. */
-let authEpoch = 0
-/** While a sign-out or an account deletion runs, no other reply stores a session and no sign-in starts. */
-let pendingSessionEnd: Promise<void> | undefined
 /** The user whose `/delete-user` this app sent without getting a reply; only then does a missing session mean the deletion went through. */
 let lostDeletionOf: string | undefined
-/** better-fetch hands the same context object to `onRequest` and, as `request`, to `onSuccess`. */
-const requestEpochs = new WeakMap<object, number>()
 
 /** The Keychain; the Expo plugin and the iPhone's sign-in sheet share one object, so their writes queue behind each other. */
 const SECURE_STORE = { getItem, getItemAsync, setItem, setItemAsync }
@@ -65,9 +65,7 @@ export const authClient = createAuthClient({
 				id: 'sign-out-boundary',
 				name: 'Sign-out boundary',
 				hooks: {
-					onRequest: context => {
-						requestEpochs.set(context, authEpoch)
-					},
+					onRequest: markRequest,
 					// Runs before the Expo plugin's success hook, so a reply a sign-out or deletion overtook never reaches the Keychain or the session.
 					onSuccess: dropOvertakenReply,
 				},
@@ -95,20 +93,6 @@ export const authClient = createAuthClient({
 	],
 })
 
-/** The part of better-fetch's success context the boundary reads. */
-interface AuthReply {
-	request: { url: string | URL }
-}
-
-/** Throws for a reply, other than a session end's own, that a sign-out or deletion overtook; Better Auth then keeps the cleared session. */
-function dropOvertakenReply({ request }: AuthReply) {
-	const { pathname } = new URL(request.url)
-
-	if (SESSION_END_PATHS.some(path => pathname.endsWith(path))) return
-	if (requestEpochs.get(request) !== authEpoch || pendingSessionEnd)
-		throw new Error('A sign-out or deletion overtook this request.')
-}
-
 interface GoogleSignInOptions {
 	loginHint?: string
 	fresh?: boolean
@@ -131,7 +115,7 @@ export async function signInWithGoogle({
 
 	await sessionEndsSettled()
 
-	const epoch = authEpoch
+	const epoch = currentEpoch()
 	const { data, error } = await authClient.signIn.social({
 		provider: 'google',
 		callbackURL: SIGN_IN_RETURN_URL,
@@ -151,7 +135,7 @@ export async function signInWithGoogle({
 	const stored = await cookieStorage.getItemAsync(COOKIE_STORAGE_KEY)
 
 	// Checked right before the write is queued, so a sign-out's clear always queues behind it.
-	if (epoch !== authEpoch || pendingSessionEnd) return { error: null }
+	if (isOvertaken(epoch)) return { error: null }
 
 	await cookieStorage.setItemAsync(
 		COOKIE_STORAGE_KEY,
@@ -170,11 +154,10 @@ async function signInThroughBrowser(fresh: boolean) {
 
 	await sessionEndsSettled()
 
-	const epoch = authEpoch
+	const epoch = currentEpoch()
 	const handOff = await handOffFromBrowser(attempt, fresh)
 
-	if (!handOff || epoch !== authEpoch || pendingSessionEnd)
-		return { error: null }
+	if (!handOff || isOvertaken(epoch)) return { error: null }
 
 	const { error } = await authClient.$fetch(ANDROID_EXCHANGE_PATH, {
 		method: 'POST',
@@ -293,43 +276,6 @@ type SessionData = NonNullable<SessionState['data']>
 function readSession(): SessionState | undefined {
 	// oxlint-disable-next-line typescript/no-unsafe-return -- Better Auth types its atoms as any; this is the one useSession reads
 	return authClient.$store.atoms.session?.get()
-}
-
-/** Waits until no sign-out or deletion is pending, also one that starts while an earlier one settles. */
-async function sessionEndsSettled(): Promise<void> {
-	if (!pendingSessionEnd) return
-
-	await pendingSessionEnd
-	await sessionEndsSettled()
-}
-
-/** Runs `end` as one boundary: replies to requests sent before or during it are dropped, and sign-in waits until it settles. */
-async function endSessionWith<T>(end: () => Promise<T>): Promise<T> {
-	// Checks and claims in one step after each wait, so two waiters never both start.
-	if (pendingSessionEnd) {
-		await pendingSessionEnd
-
-		return await endSessionWith(end)
-	}
-
-	authEpoch++
-	cancelHandOff()
-
-	const ending = end()
-	const settled: Promise<void> = ending.then(noop, noop).finally(() => {
-		authEpoch++
-		if (pendingSessionEnd === settled) pendingSessionEnd = undefined
-	})
-
-	pendingSessionEnd = settled
-	// The caller resumes only after the epoch bump, so its next request is not taken for an overtaken one.
-	await settled
-
-	return await ending
-}
-
-function noop() {
-	return undefined
 }
 
 async function endThisSession() {

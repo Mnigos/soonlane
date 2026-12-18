@@ -66,6 +66,11 @@ export const BetterAuthLive = Layer.effect(
 				clientId: config.google.clientId,
 				clientSecret: Redacted.value(config.google.clientSecret),
 			},
+			apple: config.apple && {
+				teamId: config.apple.teamId,
+				keyId: Redacted.value(config.apple.keyId),
+				privateKey: Redacted.value(config.apple.privateKey),
+			},
 			emailCode: config.email && {
 				send: async mail => {
 					Effect.runForkWith(context)(email.sendSignInCode(mail))
@@ -177,6 +182,7 @@ export const BetterAuthLive = Layer.effect(
 			signInMethods: {
 				google: Boolean(config.google),
 				emailCode: Boolean(config.email),
+				apple: Boolean(config.apple),
 			},
 			getSession: async headers => {
 				const { headers: responseHeaders, response: result } =
