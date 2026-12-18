@@ -69,12 +69,9 @@ function readTokenOrigin(authToken: string) {
  * name variables, never the token.
  */
 export function readSourceMapUpload(): SourceMapUpload | undefined {
-	const {
-		SENTRY_AUTH_TOKEN: authToken,
-		SENTRY_URL: url,
-		SENTRY_ORG: org,
-		SENTRY_PROJECT: project,
-	} = process.env
+	const { SENTRY_AUTH_TOKEN: authToken, SENTRY_PROJECT: project } = process.env
+	const url = process.env.SENTRY_URL?.trim()
+	const org = process.env.SENTRY_ORG?.trim()
 
 	if (!authToken) {
 		if (process.env.SOURCEMAPS_REQUIRED === '1')
@@ -87,7 +84,7 @@ export function readSourceMapUpload(): SourceMapUpload | undefined {
 
 	const projects = project?.split(',').map(name => name.trim()) ?? []
 
-	if (!(url?.trim() && org?.trim()) || projects.some(name => !name))
+	if (!(url && org) || projects.length === 0 || projects.some(name => !name))
 		throw new Error(
 			'SENTRY_AUTH_TOKEN is set without SENTRY_URL, SENTRY_ORG or SENTRY_PROJECT, or with an empty project in SENTRY_PROJECT (docs/error-reporting.md)'
 		)
