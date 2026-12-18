@@ -5,6 +5,7 @@ import { ACCESS_ERROR_MESSAGES } from '@soonlane/domain'
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { LANDING_ORIGIN } from '@/modules/hosting/presentation/hosting.constants'
+import { readMcpClientRequest } from '@/modules/mcp/presentation/helpers/mcp-client-request.helper'
 import { EMAIL_CODE_COPY } from '../email-code-copy.constants'
 import { ContinueWithGoogle, SIGN_IN_FAILED } from './continue-with-google'
 import { EmailCodeSignIn } from './email-code-sign-in'
@@ -22,10 +23,6 @@ const MCP_REFUSAL_COPY = {
 	text: 'Go back to it and start again.',
 	appLink: 'Go to your tasks',
 }
-/** The params Better Auth appends to an error callback; an earlier failure's are dropped so the next one is not doubled, unless the agent signed them. */
-const CALLBACK_ERROR_PARAMS = ['error', 'error_description']
-/** The param that names the ones the provider signed. */
-const SIGNED_NAMES_PARAM = 'ba_param'
 
 const DESCRIPTIONS = {
 	both: 'Continue with Google or your email. New to Soonlane? This creates your account.',
@@ -47,17 +44,13 @@ function toErrorMessage(oauthError: string, isMcpRefusal: boolean) {
 }
 
 /**
- * Google's redirects for an agent's sign-in: a failure returns to this page with the agent's signed request, read from the address bar
- * as the provider signed it (ADR 0020), so the next try still ends on the Allow page.
+ * Google's redirects for an agent's sign-in: a failure returns to this page with only the params the provider signed, read from the
+ * address bar (ADR 0020), so an earlier failure's `error` or a param another party added is dropped and the next try still ends on the Allow page.
  */
 function toMcpSignInRedirects(): GoogleSignInRedirects {
-	const query = new URLSearchParams(window.location.search)
-	const signedNames = query.getAll(SIGNED_NAMES_PARAM)
+	const { signedRequest } = readMcpClientRequest(window.location.search)
 
-	for (const param of CALLBACK_ERROR_PARAMS)
-		if (!signedNames.includes(param)) query.delete(param)
-
-	return { ...LOGIN_REDIRECTS, errorCallbackURL: `/login?${query}` }
+	return { ...LOGIN_REDIRECTS, errorCallbackURL: `/login?${signedRequest}` }
 }
 
 /**
