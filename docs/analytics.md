@@ -196,7 +196,7 @@ The dialog's Privacy policy link opens `/privacy` and closes the dialog. The ban
 - Feature flags are off (`advanced_disable_feature_flags`): the SDK never calls `/flags`, whose body carries the stored initial URL outside `before_send`.
 - Replay keeps the DOM attributes of the app's own assets as they are, for example the development stylesheet's `?routes=` query in a `<link href>`. They carry nothing personal.
 - Replay records no network headers or bodies and no console logs. JSON-LD capture is off. Surveys, product tours and conversations are off.
-- Server exceptions that go through `Analytics.captureException` send the error name and stack frames only, to PostHog and to Rethrows: driver errors embed SQL parameters such as session tokens, the same reason the logs carry names only. An uncaught exception, an unhandled rejection or an error thrown in a `Bun.serve` route reaches Rethrows with its message ([error reporting](error-reporting.md)).
+- Server exceptions that go through `Analytics.captureException` send the error name and stack frames only, to PostHog and to Rethrows: driver errors embed SQL parameters such as session tokens, the same reason the logs carry names only. An uncaught exception, an unhandled rejection or an error thrown in a `Bun.serve` route reaches Rethrows with its type and frames, also without its message ([error reporting](error-reporting.md)).
 
 ## Session replay masking
 
