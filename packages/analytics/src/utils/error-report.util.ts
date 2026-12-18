@@ -21,6 +21,8 @@ const REPEATED_SLASHES = /\/{2,}/gu
 const URL_KEYS = new Set(['url', 'from', 'to'])
 /** Query and fragment attributes some SDK versions add to a breadcrumb next to its URL. */
 const QUERY_KEY = /(?:^|\.)(?:query|fragment)$/u
+/** Console crumbs carry whatever was logged, arguments included; `sentry.event` crumbs repeat an earlier error's message. */
+const DROPPED_BREADCRUMB_CATEGORIES = new Set(['console', 'sentry.event'])
 
 /**
  * Sentry's `dataCollection` for every Soonlane process. Sentry 11 has no `sendDefaultPii`, and its defaults send
@@ -42,8 +44,9 @@ export interface ReportRequest {
 	url?: string
 }
 
-/** The part of a Sentry breadcrumb that can hold URLs. */
+/** The parts of a Sentry breadcrumb a report keeps or drops it by, and the part that can hold URLs. */
 export interface ReportBreadcrumb {
+	category?: string
 	data?: Record<string, unknown>
 }
 
@@ -53,12 +56,13 @@ export interface ReportFrame {
 	abs_path?: string
 }
 
-/** The parts of a Sentry event that can hold URLs outside breadcrumbs. */
+/** The parts of a Sentry event that can hold URLs outside breadcrumbs, and `extra`, where the SDK serializes a thrown non-error. */
 export interface ReportEvent {
 	request?: ReportRequest
 	exception?: {
 		values?: { stacktrace?: { frames?: ReportFrame[] } }[]
 	}
+	extra?: Record<string, unknown>
 }
 
 /** A path with a private route's param replaced; a path no private route matches stays as written. */
@@ -111,12 +115,16 @@ function redactReportFrame<TFrame extends ReportFrame>(frame: TFrame): TFrame {
 	}
 }
 
-/** `beforeSend` for every Soonlane process: the request as `redactReportRequest` keeps it and every stack frame's URL redacted. */
+/**
+ * `beforeSend` for every Soonlane process: the request as `redactReportRequest` keeps it, every stack frame's URL redacted
+ * and no `extra`, where the SDK puts a rejected object's fields (a response's body or headers). Soonlane sets no extra of its own.
+ */
 export function redactReportEvent<TEvent extends ReportEvent>(
 	event: TEvent
 ): TEvent {
 	return {
 		...event,
+		extra: undefined,
 		request: redactReportRequest(event.request),
 		...(event.exception && {
 			exception: {
@@ -135,10 +143,18 @@ export function redactReportEvent<TEvent extends ReportEvent>(
 	}
 }
 
-/** Redacts the URLs a breadcrumb's data holds and drops its query and fragment attributes. */
-export function redactBreadcrumbUrls<TBreadcrumb extends ReportBreadcrumb>(
+/**
+ * `beforeBreadcrumb` for every Soonlane process: console and `sentry.event` crumbs are dropped, and the URLs the rest hold
+ * are redacted without their query and fragment attributes.
+ */
+export function redactReportBreadcrumb<TBreadcrumb extends ReportBreadcrumb>(
 	breadcrumb: TBreadcrumb
-): TBreadcrumb {
+): TBreadcrumb | null {
+	if (
+		breadcrumb.category !== undefined &&
+		DROPPED_BREADCRUMB_CATEGORIES.has(breadcrumb.category)
+	)
+		return null
 	if (!breadcrumb.data) return breadcrumb
 
 	const data = Object.entries(breadcrumb.data)

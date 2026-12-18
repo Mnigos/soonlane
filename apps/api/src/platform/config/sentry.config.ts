@@ -6,7 +6,7 @@ import {
 } from '@sentry/bun'
 import {
 	REPORT_DATA_COLLECTION,
-	redactBreadcrumbUrls,
+	redactReportBreadcrumb,
 	redactReportEvent,
 } from '@soonlane/analytics'
 
@@ -18,6 +18,27 @@ const POSTHOG_HOST = /(?:^|\.)posthog\.com$/u
 const dsn = process.env.SENTRY_DSN
 const environment = process.env.APP_ENV
 const commit = process.env.RAILWAY_GIT_COMMIT_SHA || process.env.APP_COMMIT
+
+/**
+ * An API event's exceptions keep their type and frames but not their message, as `toSafeError` keeps them for
+ * `Analytics.captureException`: what the SDK captures itself (an uncaught exception, a throw in a `Bun.serve` route)
+ * can be a database driver's error, whose message carries the query's parameters (session tokens, sign-in codes).
+ */
+function withoutMessages(event: ErrorEvent): ErrorEvent {
+	return {
+		...event,
+		message: undefined,
+		...(event.exception && {
+			exception: {
+				...event.exception,
+				values: event.exception.values?.map(value => ({
+					...value,
+					value: value.type,
+				})),
+			},
+		}),
+	}
+}
 
 function isPostHogRequest({ category, data }: Breadcrumb) {
 	const host =
@@ -46,12 +67,16 @@ if (dsn && environment && commit)
 		tracePropagationTargets: [],
 		dataCollection: REPORT_DATA_COLLECTION,
 		integrations: defaults =>
-			defaults.map(integration =>
-				integration.name === 'OnUnhandledRejection'
-					? onUnhandledRejectionIntegration({ mode: 'strict' })
-					: integration
-			),
-		beforeSend: (event: ErrorEvent) => redactReportEvent(event),
+			defaults
+				// It drops an event whose message and frames match the previous one, so a second user's failure would go unreported.
+				.filter(integration => integration.name !== 'Dedupe')
+				.map(integration =>
+					integration.name === 'OnUnhandledRejection'
+						? onUnhandledRejectionIntegration({ mode: 'strict' })
+						: integration
+				),
+		beforeSend: (event: ErrorEvent) =>
+			withoutMessages(redactReportEvent(event)),
 		beforeBreadcrumb: (breadcrumb: Breadcrumb) =>
-			isPostHogRequest(breadcrumb) ? null : redactBreadcrumbUrls(breadcrumb),
+			isPostHogRequest(breadcrumb) ? null : redactReportBreadcrumb(breadcrumb),
 	})

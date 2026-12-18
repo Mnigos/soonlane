@@ -5,7 +5,7 @@ import type {
 } from '@sentry/tanstackstart-react'
 import {
 	REPORT_DATA_COLLECTION,
-	redactBreadcrumbUrls,
+	redactReportBreadcrumb,
 	redactReportEvent,
 } from '@soonlane/analytics'
 
@@ -31,5 +31,5 @@ export const ERROR_REPORTING_OPTIONS = {
 	enhanceFetchErrorMessages: 'report-only',
 	beforeSend: (event: ErrorEvent) => redactReportEvent(event),
 	beforeBreadcrumb: (breadcrumb: Breadcrumb) =>
-		isPostHogRequest(breadcrumb) ? null : redactBreadcrumbUrls(breadcrumb),
+		isPostHogRequest(breadcrumb) ? null : redactReportBreadcrumb(breadcrumb),
 } satisfies BrowserOptions
