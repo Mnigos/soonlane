@@ -20,8 +20,13 @@ const USERINFO = /^(?<scheme>[^/]*\/\/)[^/]+@/u
 const REPEATED_SLASHES = /\/{2,}/gu
 /** Breadcrumb data that holds a URL: `fetch` and `xhr` crumbs' `url`, navigation crumbs' `from` and `to`. */
 const URL_KEYS = new Set(['url', 'from', 'to'])
-/** A URL inside a message, up to the first character a URL leaves encoded. */
-const EMBEDDED_URL = /[a-z][\d+.a-z-]*:\/\/[^\s"'<>`]+/giu
+/**
+ * A URL or a path inside a message, up to the next whitespace: a quote or a bracket may be part of a path
+ * (`/projects/O'Reilly`), so a closing one is taken along and lost with the query rather than cut the path short. A path
+ * starts the message or follows whitespace or an opening quote or bracket, so a URL's own path is not matched again.
+ */
+const EMBEDDED_URL =
+	/[a-z][\d+.a-z-]*:\/\/\S+|(?<=^|[\s"'(<[{`])\/{1,2}[^\s/]\S*/giu
 /** Resolves a request's path when it is not absolute; never part of a sent URL. */
 const PATH_ORIGIN = 'http://path.invalid'
 /** Query and fragment attributes some SDK versions add to a breadcrumb next to its URL. */
