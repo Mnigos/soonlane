@@ -142,6 +142,9 @@ async function uploadMaps({ url, org, projects }: SourceMapUpload) {
 }
 
 async function build() {
+	// A reused workspace could hold an earlier build's bundles, which `inject` and the upload would pick up with these.
+	await rm(OUT_DIRECTORY, { recursive: true, force: true })
+
 	const built = await run(
 		[
 			process.execPath,

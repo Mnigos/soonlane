@@ -44,13 +44,10 @@ function decodeClaims(authToken: string): unknown {
 /**
  * The origin in an org token's claims, which are not secret. sentry-cli sends the token there even when `--url` names
  * another host, and the Vite plugin refuses such a host, so the build checks that `SENTRY_URL` is that origin. The
- * claims decode as the upload clients decode them, base64 in either alphabet to UTF-8. An org token whose claims hold
- * no URL throws, with a message that contains no part of the token. Any other token (a user token, `sntryu_`) carries
- * no claims, so there is nothing to compare and this returns `undefined`.
+ * claims decode as the upload clients decode them, base64 in either alphabet to UTF-8. Claims without a URL throw, with
+ * a message that contains no part of the token.
  */
 function readTokenOrigin(authToken: string) {
-	if (!authToken.startsWith(ORG_TOKEN_PREFIX)) return undefined
-
 	const claims = decodeClaims(authToken)
 	const url =
 		typeof claims === 'object' && claims !== null && 'url' in claims
@@ -66,9 +63,10 @@ function readTokenOrigin(authToken: string) {
 /**
  * The upload settings when `SENTRY_AUTH_TOKEN` is set, and `undefined` without it, so a build without the token emits
  * no source maps and uploads nothing. Fails the build when `SOURCEMAPS_REQUIRED=1` has no token, and when the token
- * has no URL, organization or project, so it never goes to sentry.io, the upload clients' default, when the URL is
- * plain `http:` to another host, when it is not the URL the token was minted for, and when an org token's claims hold
- * no readable URL (docs/error-reporting.md, "Source maps"). The errors name variables, never the token.
+ * has no URL, organization or project (or an empty one in the list), so it never goes to sentry.io, the upload clients'
+ * default, when it is not an org token, when the URL is plain `http:` to another host, when it is not the URL the token
+ * was minted for, and when the token's claims hold no readable URL (docs/error-reporting.md, "Source maps"). The errors
+ * name variables, never the token.
  */
 export function readSourceMapUpload(): SourceMapUpload | undefined {
 	const {
@@ -87,9 +85,17 @@ export function readSourceMapUpload(): SourceMapUpload | undefined {
 		return undefined
 	}
 
-	if (!url || !org || !project)
+	const projects = project?.split(',').map(name => name.trim()) ?? []
+
+	if (!(url?.trim() && org?.trim()) || projects.some(name => !name))
 		throw new Error(
-			'SENTRY_AUTH_TOKEN is set without SENTRY_URL, SENTRY_ORG or SENTRY_PROJECT (docs/error-reporting.md)'
+			'SENTRY_AUTH_TOKEN is set without SENTRY_URL, SENTRY_ORG or SENTRY_PROJECT, or with an empty project in SENTRY_PROJECT (docs/error-reporting.md)'
+		)
+
+	// Any other token (a user token, `sntryu_`, or one pasted with a space) carries no URL to check, and the clients send it to theirs.
+	if (!authToken.startsWith(ORG_TOKEN_PREFIX) || authToken !== authToken.trim())
+		throw new Error(
+			'SENTRY_AUTH_TOKEN must be a Rethrows organization token (sntrys_), without surrounding whitespace, so the build can check where it goes (docs/error-reporting.md)'
 		)
 
 	if (!isEncryptedOrLoopback(url))
@@ -99,7 +105,7 @@ export function readSourceMapUpload(): SourceMapUpload | undefined {
 
 	const tokenOrigin = readTokenOrigin(authToken)
 
-	if (tokenOrigin !== undefined && tokenOrigin !== URL.parse(url)?.origin)
+	if (tokenOrigin !== URL.parse(url)?.origin)
 		throw new Error(
 			'SENTRY_URL is not the URL SENTRY_AUTH_TOKEN was minted for, where the upload clients would send it (docs/error-reporting.md)'
 		)
@@ -107,7 +113,7 @@ export function readSourceMapUpload(): SourceMapUpload | undefined {
 	return {
 		url,
 		org,
-		projects: project.split(',').map(name => name.trim()),
+		projects,
 		authToken,
 	}
 }
