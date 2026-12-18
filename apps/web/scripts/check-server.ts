@@ -142,8 +142,15 @@ const CASES: Case[] = [
 	},
 ]
 
-/** The source map upload token is for the build only; the started server, like Railway's, runs without it. */
-const { SENTRY_AUTH_TOKEN: _uploadToken, ...serverEnv } = process.env
+/**
+ * The source map upload token is for the build only; the started server, like Railway's, runs without it. Nor does it
+ * get the DSN Railway also gives the build, so the check sends Rethrows no session and no error.
+ */
+const {
+	SENTRY_AUTH_TOKEN: _uploadToken,
+	SENTRY_DSN: _dsn,
+	...serverEnv
+} = process.env
 const copyDir = await mkdtemp(path.join(tmpdir(), 'soonlane-web-server-'))
 const port = await findFreePort()
 const origin = `http://127.0.0.1:${port}`
