@@ -1,5 +1,6 @@
 import {
 	type Breadcrumb,
+	defaultStackParser,
 	type ErrorEvent,
 	type EventHint,
 	init,
@@ -21,26 +22,52 @@ const dsn = process.env.SENTRY_DSN
 const environment = process.env.APP_ENV
 const commit = process.env.RAILWAY_GIT_COMMIT_SHA || process.env.APP_COMMIT
 
-/** The messages of an error and of each cause it links, which the SDK reports as exceptions of their own. */
-function toChainMessages(
-	error: unknown,
-	seen: ReadonlySet<unknown> = new Set()
-): string[] {
-	if (!(error instanceof Error) || seen.has(error)) return []
+/** How many linked errors the walk reads at most, so a long or odd chain cannot hold up a report. */
+const MAX_LINKED_ERRORS = 50
+
+/** Where the SDK's linked errors integration finds an error's links: a cause, an aggregate's errors, a suppressed error's two. */
+function toLinkedErrors(error: Error): unknown[] {
+	const errors: unknown = Reflect.get(error, 'errors')
+	const aggregated: unknown[] = Array.isArray(errors) ? errors : []
 
 	return [
-		error.message,
-		...toChainMessages(error.cause, new Set([...seen, error])),
+		error.cause,
+		...aggregated,
+		Reflect.get(error, 'error'),
+		Reflect.get(error, 'suppressed'),
 	]
 }
 
+/** The messages of an error and of every error it links, each once, which the SDK reports as exceptions of their own. */
+function toChainMessages(root: unknown) {
+	const seen = new Set<Error>()
+	const queue: unknown[] = [root]
+
+	for (const error of queue) {
+		if (seen.size === MAX_LINKED_ERRORS) break
+		if (error instanceof Error && !seen.has(error)) {
+			seen.add(error)
+			queue.push(...toLinkedErrors(error))
+		}
+	}
+
+	return [...seen].map(error => error.message)
+}
+
+function toFrameKey({ filename, function: name, lineno, colno }: StackFrame) {
+	return [filename, name, lineno, colno].join('\n')
+}
+
 /**
- * A frame the SDK parsed out of a message: it reads every line of `error.stack` that holds `at ` as a frame, and a
- * driver's multi-line message (`params: Lunch at …`) has such lines, whose text becomes the frame's file name.
+ * The frames the SDK parses out of these messages: it reads every line of `error.stack` that holds `at ` as a frame, and
+ * a driver's multi-line message (`params: Lunch at …`) has such lines. Parsed with the SDK's own parser, so they match
+ * the event's frames as it decoded them.
  */
-function isFromMessage(frame: StackFrame, messages: readonly string[]) {
-	return [frame.filename, frame.abs_path].some(
-		path => path && messages.some(message => message.includes(path))
+function toMessageFrameKeys(messages: readonly string[]) {
+	return new Set(
+		messages.flatMap(message =>
+			defaultStackParser(`Error: ${message}`).map(toFrameKey)
+		)
 	)
 }
 
@@ -51,7 +78,9 @@ function isFromMessage(frame: StackFrame, messages: readonly string[]) {
  * and the frames it parsed out of such a message go too.
  */
 function withoutMessages(event: ErrorEvent, hint: EventHint): ErrorEvent {
-	const messages = toChainMessages(hint.originalException)
+	const messageFrames = toMessageFrameKeys(
+		toChainMessages(hint.originalException)
+	)
 
 	return {
 		...event,
@@ -66,7 +95,7 @@ function withoutMessages(event: ErrorEvent, hint: EventHint): ErrorEvent {
 						stacktrace: {
 							...value.stacktrace,
 							frames: value.stacktrace.frames?.filter(
-								frame => !isFromMessage(frame, messages)
+								frame => !messageFrames.has(toFrameKey(frame))
 							),
 						},
 					}),
