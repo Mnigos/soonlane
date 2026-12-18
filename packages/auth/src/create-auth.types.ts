@@ -1,4 +1,5 @@
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres'
+import type { AppleSignInOptions } from './apple-sign-in.handler'
 import type { EmailCodeOptions } from './email-code.handler'
 import type { OAuthClientOptions } from './oauth-client.types'
 import type { SignInMethod } from './sign-in-method.types'
@@ -46,6 +47,8 @@ export interface CreateAuthOptions {
 	allowedEmails: readonly string[]
 	/** Unset, nobody signs in with Google. */
 	google?: OAuthClientOptions
+	/** Unset, nobody signs in with Apple; only the iPhone app offers it. */
+	apple?: AppleSignInOptions
 	/** Unset, nobody signs in with an email code. */
 	emailCode?: EmailCodeOptions
 	/** Unset, Todoist cannot be linked. */

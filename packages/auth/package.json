@@ -23,6 +23,7 @@
     "@soonlane/domain": "workspace:*",
     "better-auth": "catalog:",
     "drizzle-orm": "catalog:",
+    "jose": "6.2.15",
     "zod": "catalog:"
   },
   "devDependencies": {

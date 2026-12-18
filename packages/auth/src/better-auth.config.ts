@@ -7,10 +7,12 @@ import { symmetricDecrypt } from 'better-auth/crypto'
 import { bearer } from 'better-auth/plugins'
 import {
 	GOOGLE_AUTH_TIME_CLAIMS,
+	checkDeletion,
 	prepareUserDeletion,
-	refuseStaleDeletion,
 } from './account-deletion.handler'
 import { androidSignIn } from './android-sign-in.handler'
+import { APPLE_PROVIDER_ID } from './apple-sign-in.constants'
+import { appleSignIn } from './apple-sign-in.handler'
 import { canSignUp } from './auth-policy.helper'
 import type { CreateAuthOptions } from './create-auth.types'
 import { AUTH_BASE_PATH, DESKTOP_TOKEN_PATH } from './desktop-sign-in.constants'
@@ -26,7 +28,7 @@ import {
 	expoSignIn,
 	isPendingAppSignIn,
 } from './expo-sign-in.handler'
-import { refuseUnvouchedGoogleLink } from './google-link.handler'
+import { refuseUnvouchedLink } from './google-link.handler'
 import { linearLink } from './linear-link.handler'
 import { LINEAR_PROVIDER_ID } from './linear.constants'
 import { createRedactingLogger } from './log-redaction.helper'
@@ -108,18 +110,27 @@ function bearerSessions() {
 	} satisfies BetterAuthPlugin
 }
 
-/** A token exchange is the desktop app's and a cookie exchange the Android app's; the label only names the analytics method. */
-function toSignInMethod(path?: string): SignInMethod {
+/** The part of the session-create hook's context the analytics label reads. */
+interface SessionStart {
+	path?: string
+	body?: unknown
+}
+
+/** A token exchange is the desktop app's and a cookie exchange the Android app's; only the iPhone app's Apple sign-in reaches `/sign-in/social` without a redirect. The label only names the analytics method. */
+function toSignInMethod({ path, body }: SessionStart = {}): SignInMethod {
 	if (path === DESKTOP_TOKEN_PATH) return 'desktop'
 	if (path === ANDROID_EXCHANGE_PATH) return 'mobile'
 	if (path === EMAIL_CODE_SIGN_IN_PATH) return 'email'
+	if (path === '/sign-in/social' && readProvider(body) === APPLE_PROVIDER_ID)
+		return 'apple'
 
 	return path?.startsWith('/callback/') ? 'google' : 'other'
 }
 
 /**
  * Better Auth for anyone with a verified Google address or a mailbox that
- * receives a sign-in code; either method may be off, not both. `allowedEmails`, when
+ * receives a sign-in code, and on the iPhone for an Apple ID; Google or the
+ * code may be off, not both. `allowedEmails`, when
  * set, limits who can create an account; existing accounts keep signing in.
  * Also uuid ids, account deletion, rate limits kept in the database, the
  * signed-in hint cookie, the hand-off of a browser sign-in to the desktop
@@ -132,6 +143,7 @@ function toSignInMethod(path?: string): SignInMethod {
  */
 export function createAuth(options: CreateAuthOptions) {
 	const linear = options.linear && linearLink(options.linear)
+	const apple = options.apple && appleSignIn(options.apple)
 	const linkOnlyProviders: LinkOnlyProviders = {
 		...(options.todoist && {
 			[TODOIST_PROVIDER_ID]: { stillConnected: TODOIST_STILL_CONNECTED },
@@ -198,6 +210,7 @@ export function createAuth(options: CreateAuthOptions) {
 				google: { ...options.google, disableIdTokenSignIn: true },
 			}),
 			...(linear && { linear: linear.provider }),
+			...(apple && { apple: apple.provider }),
 		},
 		session: {
 			// Set only by the session-create hook and the hand-off, never by a client.
@@ -212,7 +225,7 @@ export function createAuth(options: CreateAuthOptions) {
 				beforeDelete: async ({ id }) =>
 					await prepareUserDeletion(options.events, id),
 			},
-			validateUserInfo: refuseUnvouchedGoogleLink(Boolean(options.emailCode)),
+			validateUserInfo: refuseUnvouchedLink(Boolean(options.emailCode)),
 		},
 		// Todoist and Linear report no verified email; their user info carries the linking user's own address.
 		account: {
@@ -240,14 +253,15 @@ export function createAuth(options: CreateAuthOptions) {
 						},
 					}
 				if (ctx.path === '/delete-user')
-					return await refuseStaleDeletion(
+					return await checkDeletion(
 						ctx,
 						signedBearer.hooks.before,
 						{
 							google: Boolean(options.google),
 							emailCode: Boolean(options.emailCode),
 						},
-						options.log
+						options.log,
+						apple
 					)
 				if (
 					ctx.path === EXPO_PROXY_PATH &&
@@ -314,7 +328,7 @@ export function createAuth(options: CreateAuthOptions) {
 					after: async ({ userId }, context) =>
 						await options.events.sessionCreated(
 							userId,
-							toSignInMethod(context?.path),
+							toSignInMethod(context ?? undefined),
 							context?.headers
 						),
 				},
@@ -325,6 +339,7 @@ export function createAuth(options: CreateAuthOptions) {
 			desktopSignIn(),
 			androidSignIn(),
 			returnAddresses(options.trustedOrigins, appSchemes),
+			...(apple ? [apple.plugin] : []),
 			...(options.todoist ? [todoistLink(options.todoist)] : []),
 			...(linear ? [linear.plugin] : []),
 			...(options.emailCode

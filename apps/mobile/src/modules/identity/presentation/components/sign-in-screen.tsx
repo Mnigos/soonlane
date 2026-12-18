@@ -1,7 +1,7 @@
 import { orpcQuery } from '@soonlane/app/rpc-query'
-import { GOOGLE_LINK_REFUSED } from '@soonlane/auth'
+import { APPLE_LINK_REFUSED, GOOGLE_LINK_REFUSED } from '@soonlane/auth'
 import type { SignInMethods } from '@soonlane/contracts'
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { useState, useSyncExternalStore } from 'react'
 import {
 	ActivityIndicator,
@@ -19,37 +19,52 @@ import {
 	isHandOffCancellable,
 	subscribeToHandOff,
 } from '@/platform/auth/android-hand-off.client'
-import { signInWithGoogle } from '@/platform/auth/auth.client'
 import { COLORS, TEXT } from '@/tokens.gen'
 import { EMAIL_CODE_COPY } from '../email-code-copy.constants'
+import { useAppleSignInOffered } from '../hooks/use-apple-sign-in-offered'
+import {
+	SIGN_IN_FAILED,
+	type SignInProvider,
+	useProviderSignIn,
+} from '../hooks/use-provider-sign-in'
+import { AppleSignInButton } from './apple-sign-in-button'
 import { EmailCodeForm } from './email-code-form'
 
-export const SIGN_IN_FAILED = 'Sign-in failed. Try again.'
 const SIGN_IN_TIMED_OUT = 'Sign-in took too long. Try again.'
+const APPLE_LINK_REFUSED_MESSAGE =
+	'This email already has a Soonlane account. Sign in the way you did before.'
 
-/** What a failed sign-in says: the web's words when Google may not sign in to an email account, and Android's hand-off that waited too long says so, since starting again works. */
+/** What a failed sign-in says: the web's words when Google may not sign in to an email account, the way back when Apple may not sign in to an account it did not create, and Android's hand-off that waited too long says so, since starting again works. */
 export function signInFailureMessage(error: Error) {
 	if (error.message === GOOGLE_LINK_REFUSED)
 		return EMAIL_CODE_COPY.googleLinkRefused
+	if (error.message === APPLE_LINK_REFUSED) return APPLE_LINK_REFUSED_MESSAGE
 
 	return error.message === HAND_OFF_TIMED_OUT
 		? SIGN_IN_TIMED_OUT
 		: SIGN_IN_FAILED
 }
 
-const DESCRIPTIONS = {
-	both: 'Continue with Google or your email. New to Soonlane? This creates your account.',
-	google:
-		'Continue with your Google account. New to Soonlane? This creates your account.',
-	email:
-		'Continue with your email. New to Soonlane? This creates your account.',
-}
 const METHODS_FAILED = "Couldn't reach Soonlane. Check your connection."
 
-function toDescription({ google, emailCode }: SignInMethods) {
-	if (google && emailCode) return DESCRIPTIONS.both
+/** The ways in, joined as a sentence ("Apple, Google or your email"); a lone Google is "your Google account". */
+function toDescription(
+	{ google, emailCode }: SignInMethods,
+	offersApple: boolean
+) {
+	const ways = [
+		...(offersApple ? ['Apple'] : []),
+		...(google ? ['Google'] : []),
+		...(emailCode ? ['your email'] : []),
+	]
+	const named =
+		ways.length > 1
+			? `${ways.slice(0, -1).join(', ')} or ${ways.at(-1)}`
+			: google
+				? 'your Google account'
+				: 'your email'
 
-	return google ? DESCRIPTIONS.google : DESCRIPTIONS.email
+	return `Continue with ${named}. New to Soonlane? This creates your account.`
 }
 
 interface MethodsPendingProps {
@@ -76,6 +91,56 @@ function MethodsPending({ isLoading, onRetry }: Readonly<MethodsPendingProps>) {
 	)
 }
 
+interface ProviderButtonsProps {
+	offersApple: boolean
+	offersGoogle: boolean
+	offersEmailCode: boolean
+	disabled: boolean
+	isGooglePending: boolean
+	onSignIn: (provider: SignInProvider) => void
+}
+
+/** Apple first, as Apple's guidelines ask it be at least as prominent as the others, then Google, then the divider above the email form. */
+function ProviderButtons({
+	offersApple,
+	offersGoogle,
+	offersEmailCode,
+	disabled,
+	isGooglePending,
+	onSignIn,
+}: Readonly<ProviderButtonsProps>) {
+	return (
+		<>
+			{offersApple && (
+				<AppleSignInButton
+					disabled={disabled}
+					onPress={() => onSignIn('apple')}
+				/>
+			)}
+
+			{offersGoogle && (
+				<OutlineButton disabled={disabled} onPress={() => onSignIn('google')}>
+					{isGooglePending ? 'Signing in…' : 'Continue with Google'}
+				</OutlineButton>
+			)}
+
+			{(offersGoogle || offersApple) && offersEmailCode && (
+				<View
+					accessibilityElementsHidden
+					importantForAccessibility="no-hide-descendants"
+					style={styles.divider}
+				>
+					<View style={styles.rule} />
+
+					<Text style={styles.dividerLabel}>{EMAIL_CODE_COPY.divider}</Text>
+
+					<View style={styles.rule} />
+				</View>
+			)}
+		</>
+	)
+}
+
 /** The only screen a signed-out user sees; the root layout opens the app once a sign-in hands back a session. The server says which ways in it offers; until it answers, the screen waits, and a failure offers a retry, never a screen without a way in. */
 export function SignInScreen() {
 	const methods = useQuery(orpcQuery.identity.signInMethods.queryOptions())
@@ -88,15 +153,12 @@ export function SignInScreen() {
 		subscribeToHandOff,
 		isHandOffCancellable
 	)
+	const offersApple = useAppleSignInOffered(offered?.apple === true)
+
 	// Google's Android exchange cannot be cancelled once its code is claimed, so the two sign-ins never run at once.
 	const [isEmailSigningIn, setIsEmailSigningIn] = useState(false)
-	const { mutate, isPending, error } = useMutation({
-		mutationFn: async () => {
-			const { error: signInError } = await signInWithGoogle()
-
-			if (signInError) throw new Error(SIGN_IN_FAILED, { cause: signInError })
-		},
-	})
+	const { mutate, isPending, error, variables } = useProviderSignIn()
+	const isGooglePending = isPending && variables === 'google'
 
 	return (
 		<SafeAreaView style={styles.screen}>
@@ -112,7 +174,9 @@ export function SignInScreen() {
 					</Text>
 
 					{offered && (
-						<Text style={styles.description}>{toDescription(offered)}</Text>
+						<Text style={styles.description}>
+							{toDescription(offered, offersApple)}
+						</Text>
 					)}
 
 					{!offered && (
@@ -122,27 +186,15 @@ export function SignInScreen() {
 						/>
 					)}
 
-					{offered?.google && (
-						<OutlineButton
+					{offered && (
+						<ProviderButtons
 							disabled={isPending || isEmailSigningIn}
-							onPress={() => mutate()}
-						>
-							{isPending ? 'Signing in…' : 'Continue with Google'}
-						</OutlineButton>
-					)}
-
-					{offered?.google && offered.emailCode && (
-						<View
-							accessibilityElementsHidden
-							importantForAccessibility="no-hide-descendants"
-							style={styles.divider}
-						>
-							<View style={styles.rule} />
-
-							<Text style={styles.dividerLabel}>{EMAIL_CODE_COPY.divider}</Text>
-
-							<View style={styles.rule} />
-						</View>
+							isGooglePending={isGooglePending}
+							offersApple={offersApple}
+							offersEmailCode={offered.emailCode}
+							offersGoogle={offered.google}
+							onSignIn={mutate}
+						/>
 					)}
 
 					{offered?.emailCode && (
@@ -152,7 +204,7 @@ export function SignInScreen() {
 						/>
 					)}
 
-					{isPending && isCancellable && (
+					{isGooglePending && isCancellable && (
 						<>
 							<Text style={styles.description}>
 								Finish signing in in your browser. Soonlane opens here when you

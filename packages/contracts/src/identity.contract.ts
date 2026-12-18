@@ -13,10 +13,11 @@ export const sessionUserSchema = z.object({
 })
 export type SessionUser = z.infer<typeof sessionUserSchema>
 
-/** Which ways in this server offers; a self-hosted copy may run without Google or without mail. */
+/** Which ways in this server offers; a self-hosted copy may run without Google or without mail. Only the iPhone app offers Apple. */
 export const signInMethodsSchema = z.object({
 	google: z.boolean(),
 	emailCode: z.boolean(),
+	apple: z.boolean(),
 })
 export type SignInMethods = z.infer<typeof signInMethodsSchema>
 

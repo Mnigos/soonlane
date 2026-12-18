@@ -1,13 +1,14 @@
 import type { ReauthMethod } from '@soonlane/auth'
 import { useMutation } from '@tanstack/react-query'
 import { useState, useSyncExternalStore } from 'react'
-import { Alert } from 'react-native'
+import { Alert, Platform } from 'react-native'
 import { OutlineButton } from '@/modules/shell/presentation/components/outline-button'
 import {
 	cancelHandOff,
 	isHandOffCancellable,
 	subscribeToHandOff,
 } from '@/platform/auth/android-hand-off.client'
+import { signInWithApple } from '@/platform/auth/apple-sign-in.client'
 import {
 	signInWithGoogle,
 	storedSessionToken,
@@ -22,9 +23,10 @@ import {
 	useDeleteAccountMutation,
 	type Account,
 } from '../hooks/use-delete-account-mutation'
+import { SIGN_IN_FAILED } from '../hooks/use-provider-sign-in'
 import { useSignOutMutation } from '../hooks/use-sign-out-mutation'
 import { EmailCodeForm } from './email-code-form'
-import { SIGN_IN_FAILED, signInFailureMessage } from './sign-in-screen'
+import { signInFailureMessage } from './sign-in-screen'
 
 const DELETE_ACCOUNT_TITLE = 'Delete your account?'
 const FRESH_SIGN_IN_REQUIRED =
@@ -33,10 +35,11 @@ const GOOGLE_SIGN_OUT_REQUIRED =
 	'For your safety, deleting your account requires a fresh sign-in where Google verifies you. Sign out of Google in your phone\'s browser first, then press "Continue with Google".'
 const ALERT_OPTIONS = { userInterfaceStyle: 'dark' } as const
 
-/** A Google sign-in again for the account a deletion was started for, with the ways back in the server offered. */
+/** A Google or Apple sign-in again for the account a deletion was started for, with the ways back in the server offered. */
 interface FreshSignIn {
 	startedFor: Account
 	reauth: readonly ReauthMethod[]
+	method: 'google' | 'apple'
 }
 
 interface AccountActionsProps {
@@ -44,13 +47,16 @@ interface AccountActionsProps {
 }
 
 /**
- * Signs in again (the iOS sheet, or the Android hand-off) and returns the user the server says that
+ * Signs in again (Google in the iOS sheet or the Android hand-off, or Apple's sheet) and returns the user the server says that
  * sign-in belongs to. Undefined when the server could not say: the phone is
  * then signed out, so no screen names one user while the Keychain holds another.
  */
-async function signInAgain({ email }: Account) {
+async function signInAgain({ email }: Account, method: FreshSignIn['method']) {
 	const tokenBefore = await storedSessionToken()
-	const { error } = await signInWithGoogle({ loginHint: email, fresh: true })
+	const { error } =
+		method === 'apple'
+			? await signInWithApple()
+			: await signInWithGoogle({ loginHint: email, fresh: true })
 
 	if (error) throw new Error(SIGN_IN_FAILED, { cause: error })
 	// Closing the sheet also ends without an error; only a new session token shows a sign-in.
@@ -82,8 +88,8 @@ export function AccountActions({ account }: Readonly<AccountActionsProps>) {
 	})
 	const verifying = useMutation({ mutationFn: verifiedUser })
 	const freshSignIn = useMutation({
-		mutationFn: async ({ startedFor }: FreshSignIn) =>
-			await signInAgain(startedFor),
+		mutationFn: async ({ startedFor, method }: FreshSignIn) =>
+			await signInAgain(startedFor, method),
 		onSuccess: (user, { startedFor }) => continueWith(user, startedFor),
 		// The retry offers what the server offered, so a failed Google sign-in keeps the email code.
 		onError: (error, { startedFor, reauth }) =>
@@ -154,9 +160,14 @@ export function AccountActions({ account }: Readonly<AccountActionsProps>) {
 	function askForFreshSignIn(
 		title: string,
 		startedFor: Account,
-		reauth: readonly ReauthMethod[] = ['google'],
+		offered: readonly ReauthMethod[] = ['google'],
 		message = FRESH_SIGN_IN_REQUIRED
 	) {
+		// Only an iPhone shows Apple's sheet; Android offers what is left.
+		const reauth = offered.filter(
+			method => method !== 'apple' || Platform.OS === 'ios'
+		)
+
 		// No method left to prove it is the user, such as a server that turned both off.
 		if (reauth.length === 0) {
 			Alert.alert(DELETE_ACCOUNT_FAILED, undefined, undefined, ALERT_OPTIONS)
@@ -181,7 +192,17 @@ export function AccountActions({ account }: Readonly<AccountActionsProps>) {
 					? [
 							{
 								text: 'Continue with Google',
-								onPress: () => freshSignIn.mutate({ startedFor, reauth }),
+								onPress: () =>
+									freshSignIn.mutate({ startedFor, reauth, method: 'google' }),
+							},
+						]
+					: []),
+				...(reauth.includes('apple')
+					? [
+							{
+								text: 'Continue with Apple',
+								onPress: () =>
+									freshSignIn.mutate({ startedFor, reauth, method: 'apple' }),
 							},
 						]
 					: []),
