@@ -4,6 +4,7 @@ import type {
 	ErrorEvent,
 } from '@sentry/tanstackstart-react'
 import {
+	isHandOffReport,
 	REPORT_DATA_COLLECTION,
 	redactReportBreadcrumb,
 	redactReportEvent,
@@ -19,8 +20,8 @@ function isPostHogRequest({ category, data }: Breadcrumb) {
 
 /**
  * What the browser and the web server both pass to `Sentry.init`. Errors only: no `tracesSampleRate`, which would
- * turn spans on even at 0, and no trace headers on any request. `beforeSend` keeps only the request's method and
- * redacted URL and redacts stack frames' URLs. The SDK leaves the message of the app's own fetch errors as it is,
+ * turn spans on even at 0, and no trace headers on any request. `beforeSend` drops an event from a sign-in hand-off
+ * page, keeps only the request's method and redacted URL, and redacts the URLs in messages and stack frames. The SDK leaves the message of the app's own fetch errors as it is,
  * so PostHog and the screens see what they saw without it. The release is the 7-character commit the source map upload uses.
  */
 export const ERROR_REPORTING_OPTIONS = {
@@ -29,7 +30,8 @@ export const ERROR_REPORTING_OPTIONS = {
 	tracePropagationTargets: [],
 	dataCollection: REPORT_DATA_COLLECTION,
 	enhanceFetchErrorMessages: 'report-only',
-	beforeSend: (event: ErrorEvent) => redactReportEvent(event),
+	beforeSend: (event: ErrorEvent) =>
+		isHandOffReport(event) ? null : redactReportEvent(event),
 	beforeBreadcrumb: (breadcrumb: Breadcrumb) =>
 		isPostHogRequest(breadcrumb) ? null : redactReportBreadcrumb(breadcrumb),
 } satisfies BrowserOptions

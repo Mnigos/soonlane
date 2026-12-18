@@ -39,7 +39,9 @@ if (process.env.SENTRY_DSN)
 	init({
 		...ERROR_REPORTING_OPTIONS,
 		dsn: process.env.SENTRY_DSN,
-		integrations: [
+		// `Dedupe` drops an error that matches the previous one, so a second visitor's failure would go unreported.
+		integrations: defaults => [
+			...defaults.filter(integration => integration.name !== 'Dedupe'),
 			serveTunnelIntegration({
 				allowedDsns: BROWSER_DSN ? [BROWSER_DSN] : [],
 				intercept: false,

@@ -8,10 +8,8 @@ import type {
 	ConsentState,
 } from './consent.types'
 import { clearPostHogStorage, createPostHogConfig } from './posthog.config'
+import { isHandOffPath } from './utils/hand-off-path.util'
 import { toSnakeCaseKeys } from './utils/snake-case-keys.util'
-
-/** The desktop and Android sign-in URLs carry one-time codes and challenges, so PostHog never starts, records or tracks a page there. */
-const HAND_OFF_PREFIXES = ['/desktop/', '/android/']
 
 interface AnalyticsUser {
 	id: string
@@ -57,13 +55,6 @@ interface Tracking {
 let posthogReady: Promise<PostHog | undefined> | undefined
 let tracking: Tracking | undefined
 let trackedPath: string | undefined
-
-/** The router matches paths case-insensitively, so `/Android/callback` is a hand-off page too. */
-function isHandOffPath(pathname: string) {
-	return HAND_OFF_PREFIXES.some(prefix =>
-		pathname.toLowerCase().startsWith(prefix)
-	)
-}
 
 function isDesktopShell() {
 	return document.documentElement.dataset.shell === 'desktop'

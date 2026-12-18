@@ -1,8 +1,10 @@
 import {
 	type Breadcrumb,
 	type ErrorEvent,
+	type EventHint,
 	init,
 	onUnhandledRejectionIntegration,
+	type StackFrame,
 } from '@sentry/bun'
 import {
 	REPORT_DATA_COLLECTION,
@@ -19,12 +21,38 @@ const dsn = process.env.SENTRY_DSN
 const environment = process.env.APP_ENV
 const commit = process.env.RAILWAY_GIT_COMMIT_SHA || process.env.APP_COMMIT
 
+/** The messages of an error and of each cause it links, which the SDK reports as exceptions of their own. */
+function toChainMessages(
+	error: unknown,
+	seen: ReadonlySet<unknown> = new Set()
+): string[] {
+	if (!(error instanceof Error) || seen.has(error)) return []
+
+	return [
+		error.message,
+		...toChainMessages(error.cause, new Set([...seen, error])),
+	]
+}
+
+/**
+ * A frame the SDK parsed out of a message: it reads every line of `error.stack` that holds `at ` as a frame, and a
+ * driver's multi-line message (`params: Lunch at …`) has such lines, whose text becomes the frame's file name.
+ */
+function isFromMessage(frame: StackFrame, messages: readonly string[]) {
+	return [frame.filename, frame.abs_path].some(
+		path => path && messages.some(message => message.includes(path))
+	)
+}
+
 /**
  * An API event's exceptions keep their type and frames but not their message, as `toSafeError` keeps them for
  * `Analytics.captureException`: what the SDK captures itself (an uncaught exception, a throw in a `Bun.serve` route)
- * can be a database driver's error, whose message carries the query's parameters (session tokens, sign-in codes).
+ * can be a database driver's error, whose message carries the query's parameters (session tokens, sign-in codes),
+ * and the frames it parsed out of such a message go too.
  */
-function withoutMessages(event: ErrorEvent): ErrorEvent {
+function withoutMessages(event: ErrorEvent, hint: EventHint): ErrorEvent {
+	const messages = toChainMessages(hint.originalException)
+
 	return {
 		...event,
 		message: undefined,
@@ -34,6 +62,14 @@ function withoutMessages(event: ErrorEvent): ErrorEvent {
 				values: event.exception.values?.map(value => ({
 					...value,
 					value: value.type,
+					...(value.stacktrace && {
+						stacktrace: {
+							...value.stacktrace,
+							frames: value.stacktrace.frames?.filter(
+								frame => !isFromMessage(frame, messages)
+							),
+						},
+					}),
 				})),
 			},
 		}),
@@ -75,8 +111,8 @@ if (dsn && environment && commit)
 						? onUnhandledRejectionIntegration({ mode: 'strict' })
 						: integration
 				),
-		beforeSend: (event: ErrorEvent) =>
-			withoutMessages(redactReportEvent(event)),
+		beforeSend: (event: ErrorEvent, hint: EventHint) =>
+			redactReportEvent(withoutMessages(event, hint)),
 		beforeBreadcrumb: (breadcrumb: Breadcrumb) =>
 			isPostHogRequest(breadcrumb) ? null : redactReportBreadcrumb(breadcrumb),
 	})

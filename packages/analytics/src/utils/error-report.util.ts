@@ -1,3 +1,4 @@
+import { isHandOffPath } from './hand-off-path.util'
 import { withoutPrivateParams } from './private-route.util'
 
 /** A calendar feed's token is the feed's only key; label and project names are user content (`privateRoutes` in the web app's PostHog options). */
@@ -19,6 +20,10 @@ const USERINFO = /^(?<scheme>[^/]*\/\/)[^/]+@/u
 const REPEATED_SLASHES = /\/{2,}/gu
 /** Breadcrumb data that holds a URL: `fetch` and `xhr` crumbs' `url`, navigation crumbs' `from` and `to`. */
 const URL_KEYS = new Set(['url', 'from', 'to'])
+/** A URL inside a message, up to the first character a URL leaves encoded. */
+const EMBEDDED_URL = /[a-z][\d+.a-z-]*:\/\/[^\s"'<>`]+/giu
+/** Resolves a request's path when it is not absolute; never part of a sent URL. */
+const PATH_ORIGIN = 'http://path.invalid'
 /** Query and fragment attributes some SDK versions add to a breadcrumb next to its URL. */
 const QUERY_KEY = /(?:^|\.)(?:query|fragment)$/u
 /** Console crumbs carry whatever was logged, arguments included; `sentry.event` crumbs repeat an earlier error's message. */
@@ -50,6 +55,12 @@ export interface ReportBreadcrumb {
 	data?: Record<string, unknown>
 }
 
+/** An exception's message, and its frames' URL fields. */
+export interface ReportException {
+	value?: string
+	stacktrace?: { frames?: ReportFrame[] }
+}
+
 /** A stack frame's URL fields; a frame from an inline script or a bare `onerror` carries the page's URL. */
 export interface ReportFrame {
 	filename?: string
@@ -60,7 +71,7 @@ export interface ReportFrame {
 export interface ReportEvent {
 	request?: ReportRequest
 	exception?: {
-		values?: { stacktrace?: { frames?: ReportFrame[] } }[]
+		values?: ReportException[]
 	}
 	extra?: Record<string, unknown>
 }
@@ -115,9 +126,20 @@ function redactReportFrame<TFrame extends ReportFrame>(frame: TFrame): TFrame {
 	}
 }
 
+/** Whether an event comes from a sign-in hand-off page, where PostHog never starts either; its URL carries one-time codes. */
+export function isHandOffReport(event: ReportEvent) {
+	const url = event.request?.url
+
+	return (
+		url !== undefined &&
+		isHandOffPath(URL.parse(url, PATH_ORIGIN)?.pathname ?? '')
+	)
+}
+
 /**
- * `beforeSend` for every Soonlane process: the request as `redactReportRequest` keeps it, every stack frame's URL redacted
- * and no `extra`, where the SDK puts a rejected object's fields (a response's body or headers). Soonlane sets no extra of its own.
+ * `beforeSend` for every Soonlane process: the request as `redactReportRequest` keeps it, every URL in an exception's
+ * message and frames redacted, and no `extra`, where the SDK puts a rejected object's fields (a response's body or
+ * headers). Soonlane sets no extra of its own.
  */
 export function redactReportEvent<TEvent extends ReportEvent>(
 	event: TEvent
@@ -131,6 +153,11 @@ export function redactReportEvent<TEvent extends ReportEvent>(
 				...event.exception,
 				values: event.exception.values?.map(value => ({
 					...value,
+					...(value.value !== undefined && {
+						value: value.value.replace(EMBEDDED_URL, url =>
+							redactReportUrl(url)
+						),
+					}),
 					...(value.stacktrace && {
 						stacktrace: {
 							...value.stacktrace,
