@@ -31,6 +31,15 @@ const EMBEDDED_URL =
 const PATH_ORIGIN = 'http://path.invalid'
 /** Query and fragment attributes some SDK versions add to a breadcrumb next to its URL. */
 const QUERY_KEY = /(?:^|\.)(?:query|fragment)$/u
+/**
+ * Anything shaped like an email address, over-matching rather than missing one; a top-level domain of letters keeps a
+ * package path's `pkg@1.2.3` out. Every part has a length bound, so a long input costs a fixed number of steps per
+ * position.
+ */
+const EMAIL =
+	/[\p{L}\p{N}._%+-]{1,64}@[\p{L}\p{N}-]{1,63}(?:\.[\p{L}\p{N}-]{1,63}){0,7}\.\p{L}{2,63}/gu
+/** What an email address in report text becomes. */
+const EMAIL_PLACEHOLDER = '[email]'
 /** Console crumbs carry whatever was logged, arguments included; `sentry.event` crumbs repeat an earlier error's message. */
 const DROPPED_BREADCRUMB_CATEGORIES = new Set(['console', 'sentry.event'])
 
@@ -57,6 +66,7 @@ export interface ReportRequest {
 /** The parts of a Sentry breadcrumb a report keeps or drops it by, and the part that can hold URLs. */
 export interface ReportBreadcrumb {
 	category?: string
+	message?: string
 	data?: Record<string, unknown>
 }
 
@@ -74,11 +84,17 @@ export interface ReportFrame {
 
 /** The parts of a Sentry event that can hold URLs outside breadcrumbs, and `extra`, where the SDK serializes a thrown non-error. */
 export interface ReportEvent {
+	message?: string
 	request?: ReportRequest
 	exception?: {
 		values?: ReportException[]
 	}
 	extra?: Record<string, unknown>
+}
+
+/** Report text with every email address replaced by `[email]`; an address in a message can be a visitor's. */
+function withoutEmails(text: string) {
+	return text.replace(EMAIL, EMAIL_PLACEHOLDER)
 }
 
 /** A path with a private route's param replaced; a path no private route matches stays as written. */
@@ -108,13 +124,17 @@ export function redactReportUrl(url: string) {
 	return origin.startsWith('//') ? redactPath(redacted) : redacted
 }
 
-/** Only the method and the redacted URL: cookies, headers, the body, the query string and the client address never leave the process. */
+/**
+ * Only the method and the redacted URL without email addresses: cookies, headers, the body, the query string and the
+ * client address never leave the process.
+ */
 export function redactReportRequest(request: ReportRequest | undefined) {
 	if (!request) return undefined
 
 	const redacted: ReportRequest = { method: request.method }
 
-	if (request.url !== undefined) redacted.url = redactReportUrl(request.url)
+	if (request.url !== undefined)
+		redacted.url = withoutEmails(redactReportUrl(request.url))
 
 	return redacted
 }
@@ -143,8 +163,9 @@ export function isHandOffReport(event: ReportEvent) {
 
 /**
  * `beforeSend` for every Soonlane process: the request as `redactReportRequest` keeps it, every URL in an exception's
- * message and frames redacted, and no `extra`, where the SDK puts a rejected object's fields (a response's body or
- * headers). Soonlane sets no extra of its own.
+ * message and frames redacted, no email address in the event's or an exception's message, and no `extra`, where the SDK
+ * puts a rejected object's fields (a response's body or headers). Soonlane sets no extra of its own. Frame paths keep
+ * their `@`: a package path is no address.
  */
 export function redactReportEvent<TEvent extends ReportEvent>(
 	event: TEvent
@@ -152,6 +173,9 @@ export function redactReportEvent<TEvent extends ReportEvent>(
 	return {
 		...event,
 		extra: undefined,
+		...(event.message !== undefined && {
+			message: withoutEmails(event.message),
+		}),
 		request: redactReportRequest(event.request),
 		...(event.exception && {
 			exception: {
@@ -159,8 +183,8 @@ export function redactReportEvent<TEvent extends ReportEvent>(
 				values: event.exception.values?.map(value => ({
 					...value,
 					...(value.value !== undefined && {
-						value: value.value.replace(EMBEDDED_URL, url =>
-							redactReportUrl(url)
+						value: withoutEmails(
+							value.value.replace(EMBEDDED_URL, url => redactReportUrl(url))
 						),
 					}),
 					...(value.stacktrace && {
@@ -176,8 +200,9 @@ export function redactReportEvent<TEvent extends ReportEvent>(
 }
 
 /**
- * `beforeBreadcrumb` for every Soonlane process: console and `sentry.event` crumbs are dropped, and the URLs the rest hold
- * are redacted without their query and fragment attributes.
+ * `beforeBreadcrumb` for every Soonlane process: console and `sentry.event` crumbs are dropped, the URLs the rest hold
+ * are redacted without their query and fragment attributes, and no email address stays in a crumb's message or its
+ * data's top-level strings.
  */
 export function redactReportBreadcrumb<TBreadcrumb extends ReportBreadcrumb>(
 	breadcrumb: TBreadcrumb
@@ -187,16 +212,22 @@ export function redactReportBreadcrumb<TBreadcrumb extends ReportBreadcrumb>(
 		DROPPED_BREADCRUMB_CATEGORIES.has(breadcrumb.category)
 	)
 		return null
-	if (!breadcrumb.data) return breadcrumb
+
+	const withMessage =
+		breadcrumb.message === undefined
+			? breadcrumb
+			: { ...breadcrumb, message: withoutEmails(breadcrumb.message) }
+
+	if (!breadcrumb.data) return withMessage
 
 	const data = Object.entries(breadcrumb.data)
 		.filter(([key]) => !QUERY_KEY.test(key))
 		.map(([key, value]): [string, unknown] => [
 			key,
-			URL_KEYS.has(key) && typeof value === 'string'
-				? redactReportUrl(value)
+			typeof value === 'string'
+				? withoutEmails(URL_KEYS.has(key) ? redactReportUrl(value) : value)
 				: value,
 		])
 
-	return { ...breadcrumb, data: Object.fromEntries(data) }
+	return { ...withMessage, data: Object.fromEntries(data) }
 }
