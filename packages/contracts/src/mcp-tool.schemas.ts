@@ -1,6 +1,14 @@
 import { calendarDateSchema } from '@soonlane/domain'
 import { z } from 'zod'
 import {
+	createLabelInputSchema,
+	updateLabelInputSchema,
+} from './labels.contract'
+import {
+	createProjectInputSchema,
+	updateProjectInputSchema,
+} from './projects.contract'
+import {
 	completeTaskInputSchema,
 	createTaskInputSchema,
 	editTaskInputSchema,
@@ -219,4 +227,44 @@ export const logProgressToolInputSchema = z.object({
 	),
 	today: todayField,
 	dueDate: loggedDueDateField,
+})
+
+const projectIdField = updateProjectInputSchema.shape.id.describe(
+	"The project's id, from list_projects or create_project."
+)
+
+export const createProjectToolInputSchema = z.object({
+	name: createProjectInputSchema.shape.name.describe(
+		'The project name, unique within the account.'
+	),
+})
+
+export const updateProjectToolInputSchema = z.object({
+	id: projectIdField,
+	name: updateProjectInputSchema.shape.name.describe(
+		'The new project name, unique within the account.'
+	),
+})
+
+const labelEditFields = updateLabelInputSchema.shape
+
+export const createLabelToolInputSchema = z.object({
+	name: createLabelInputSchema.shape.name.describe(
+		'The label name, unique within the account.'
+	),
+	color: createLabelInputSchema.shape.color.describe(
+		'Optional color from the palette; absent shows in charcoal.'
+	),
+})
+
+export const updateLabelToolInputSchema = z.object({
+	id: labelEditFields.id.describe(
+		"The label's id, from list_labels or create_label."
+	),
+	name: labelEditFields.name.describe(
+		'A new label name, unique within the account.'
+	),
+	color: labelEditFields.color.describe(
+		'A new palette color; null clears the color back to charcoal.'
+	),
 })
