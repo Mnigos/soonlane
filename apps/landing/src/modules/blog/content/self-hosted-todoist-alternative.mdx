@@ -49,7 +49,7 @@ The Mac app works with your server too. It bakes in the server URLs at build tim
 
 As of December 2026, a self-hosted copy can also do two things that are off until you set them up.
 
-- **Linear pins.** Set `LINEAR_CLIENT_ID` and `LINEAR_CLIENT_SECRET` from a public Linear app, and Connect Linear appears in the user menu. You can then pin issues from one or more Linear workspaces to your tasks. Access is read only, so Soonlane never changes anything in Linear. [Linear personal task list](/blog/linear-personal-task-list) shows how pins work.
+- **Linear pins.** Set `LINEAR_CLIENT_ID` and `LINEAR_CLIENT_SECRET` from a public Linear app with `<SOONLANE_URL>/api/auth/callback/linear` as its redirect URI, and Connect Linear appears in the user menu. You can then pin issues from one or more Linear workspaces to your tasks. Access is read only, so Soonlane never changes anything in Linear. [Linear personal task list](/blog/linear-personal-task-list) shows how pins work.
 - **An MCP server for AI agents.** Every instance serves one at `<SOONLANE_URL>/mcp`. The bundled Caddy proxy sends `/mcp` and the OAuth discovery documents under `/.well-known/oauth-*` to the API, while `/mcp/allow`, the page where you allow an agent, stays on the web app. Set `MCP_DYNAMIC_REGISTRATION=true` if your client, such as Claude Code, Codex, ChatGPT or Cursor, registers its own OAuth client instead of publishing a Client ID Metadata Document. Agents can read, add, reschedule and complete tasks, but there is no delete tool. [MCP server for tasks](/blog/mcp-server-for-tasks) lists every tool.
 
 ### Where it is rough
