@@ -1,7 +1,7 @@
 ---
 title: Privacy Policy
 description: What data Soonlane collects, why, where it is stored and how to delete it.
-updated: '2026-11-18'
+updated: '2026-12-19'
 ---
 
 Soonlane is a task list you can sign up for with a Google account or an email address. This policy explains what data Soonlane collects, why, where it is stored, and how you can delete it.
@@ -63,6 +63,20 @@ To stop abuse, Soonlane limits how often one IP address can call its sign-in and
 
 Signing in also creates short-lived records: a random sign-in state, valid for up to 10 minutes, and, for the desktop app, a one-time code stored hashed and valid for 2 minutes.
 
+## Error reports
+
+When something breaks in the web app or on Soonlane's servers, Soonlane sends a technical error report so I can find and fix the fault. The reports go to Rethrows, error-tracking software that Soonlane runs itself. Rethrows runs on Railway in Amsterdam, the Netherlands, like the rest of Soonlane, and no other company receives the reports. Your browser sends its reports through Soonlane's own domain. The desktop app, the iPhone app and these public pages send none to Rethrows.
+
+A report from your browser holds the error's type and message, the lines of code where it happened, the address of the page, and a short trail of what happened on the page just before: clicks and key presses with the button or field they hit (named by its place in the page's code, not by what you typed), moves between pages, and the addresses the page loaded data from. Each page load also sends a short record of whether an error happened on it. Browser reports carry no account id, and Soonlane sets no cookie and stores nothing in your browser for them. The sign-in pages of the desktop and Android apps send no reports.
+
+A report from Soonlane's servers holds the error's type, the lines of code where it happened, the request's method and address, and the addresses of the requests the server made just before. A report from the API carries your account id when you are signed in, and leaves out the error's message. A report from the server that delivers the web app carries no account id but keeps the error's message.
+
+In every report, web addresses lose everything after `?` or `#`, and the names of your labels and projects and the secret in your calendar link are replaced by placeholders. Anything that looks like an email address becomes `[email]`. A report never holds cookies, request headers or bodies, or your IP address. Soonlane does not add your tasks to a report, but an error's message is sent as written, apart from email addresses. If a message quotes something you typed, such as a name, that text is in the report.
+
+Error reports are sent whether or not you accept analytics: before you choose, after you accept and after you reject. They do not ask for your consent because they are needed to keep Soonlane working and safe (legitimate interest, see "Legal bases" below).
+
+Rethrows deletes each report 30 days after it arrives. Until then, deleting your account does not remove it, including the account id in a report from the API. If you want your reports removed sooner, write to [hello@soonlane.com](mailto:hello@soonlane.com) and I will delete them.
+
 {/* TODO(SOON-34): re-check against docs/analytics.md "Consent" */}
 
 ## Cookies and analytics
@@ -82,7 +96,7 @@ These cookies are needed for Soonlane to work, so they do not ask for your conse
 
 Soonlane uses PostHog to understand how the app is used. PostHog stores this data in its EU region, and your browser sends it through Soonlane's own domain. What is collected depends on your choice:
 
-- **Before you choose**, nothing loads from PostHog and your browser sends nothing.
+- **Before you choose**, nothing loads from PostHog and your browser sends nothing to it. Only error reports go out, as described above.
 - **If you accept**, PostHog keeps a persistent id in your browser and links page views and product events (such as creating a task) to your account. It also records session replays, with the content of your tasks masked, and reports errors in your browser. Soonlane's server sends sign-up, sign-in and first-task events only when you have accepted.
 - **If you reject**, or your browser sends a Global Privacy Control signal, Soonlane measures visits anonymously: no cookies, no local storage, no link to your account and no session replays. PostHog counts visitors with a hash on its servers that changes every day.
 
@@ -94,7 +108,7 @@ When you delete your account, Soonlane waits 15 minutes and then asks PostHog to
 
 ## Service providers and where your data is stored
 
-- **Railway** hosts Soonlane: the website and the web app at soonlane.com, and the API at api.soonlane.com, which handles sign-in, your tasks and calendar links. Since 12 November 2026, Railway also hosts the Postgres database, which holds your account and tasks. All of these run in Amsterdam, the Netherlands (Railway region `europe-west4`), and Railway keeps request logs, including IP addresses, for a limited time.
+- **Railway** hosts Soonlane: the website and the web app at soonlane.com, and the API at api.soonlane.com, which handles sign-in, your tasks and calendar links. Since 12 November 2026, Railway also hosts the Postgres database, which holds your account and tasks. Since 19 December 2026, Railway also hosts Rethrows, Soonlane's own error tracker, and its database, which hold the error reports. All of these run in Amsterdam, the Netherlands (Railway region `europe-west4`), and Railway keeps request logs, including IP addresses, for a limited time.
 - **Neon** hosted the database in Frankfurt, Germany (AWS `eu-central-1`), and has no longer been the production database since 12 November 2026. It keeps an unchanged, frozen copy of the database from that day until that Neon project is deleted.
 - **Google** provides sign-in.
 - **Resend** sends the sign-in code emails from its EU region in Ireland. It receives your email address and the code.
@@ -107,7 +121,7 @@ Some of these providers are based in the United States. When they handle data ou
 
 ## How long data is kept and how to delete it
 
-Your account, your Google data and tokens, and your tasks are kept until you delete your account. A calendar link works until you revoke it or create a new one in the account menu, or until you delete your account. If you have subscribed to Soonlane Pro, deleting your account also deletes Soonlane's copy of your Stripe customer id and subscription state, while Stripe keeps its own records under the [Link Privacy Policy](https://link.com/privacy).
+Your account, your Google data and tokens, and your tasks are kept until you delete your account. A calendar link works until you revoke it or create a new one in the account menu, or until you delete your account. If you have subscribed to Soonlane Pro, deleting your account also deletes Soonlane's copy of your Stripe customer id and subscription state, while Stripe keeps its own records under the [Link Privacy Policy](https://link.com/privacy). Error reports in Rethrows are deleted 30 days after they arrive, whether or not you delete your account.
 
 To delete your account, open the account menu in the app and choose "Delete account". Soonlane only deletes an account if you signed in with an email code or with Google within the last five minutes. You may be asked to sign in again first. For example, Soonlane may send a new code to your email address, or ask you to sign in with Google if your last Google sign-in is older or if you signed in to Google on another device since then. Deletion immediately removes your account, all your sessions, any stored Google and Todoist tokens, the list of imported Todoist task IDs, your calendar link, and all your tasks. If you signed in with Google, you can also remove Soonlane's access in your [Google Account settings](https://myaccount.google.com/connections).
 
