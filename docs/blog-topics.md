@@ -22,5 +22,5 @@ Two drafts go out each Tuesday, comparisons first, in the order of the schedule 
 | `what-to-do-with-overdue-tasks`               | overdue tasks                       | clear a pile of overdue tasks without guilt                    | published   |
 | `repeating-tasks`                             | recurring tasks to do list          | set up tasks that repeat on a schedule                         | published   |
 | `soonlane-vs-things`                          | things 3 alternative for windows    | find a Things-style list that runs outside Apple devices       | published   |
-| `mcp-server-for-tasks`                        | mcp server for tasks                | connect Claude Code, Codex or ChatGPT to a personal task list  | planned     |
+| `mcp-server-for-tasks`                        | mcp server for tasks                | connect Claude Code, Codex or ChatGPT to a personal task list  | published   |
 | `linear-personal-task-list`                   | linear personal task list           | pin Linear issues from multiple workspaces to a daily list     | planned     |

@@ -1,0 +1,100 @@
+---
+title: 'MCP server for tasks: connect Claude Code and Codex to your to-do list'
+description: Connect Claude Code, Codex, ChatGPT or Claude to your personal to-do list through an OAuth MCP server with read/write scopes and no delete tool.
+date: '2026-12-19'
+draft: false
+---
+
+If you spend most of your day inside Claude Code, Codex or ChatGPT, your to-do list is usually sitting in another window, out of date. You finish a piece of work, spot two follow-ups, and either switch apps to type them in or tell yourself you will remember them later.
+
+The Model Context Protocol (MCP) fixes that gap. Instead of copying and pasting tasks into a chat box, you connect an AI client directly to your task list as an MCP server for tasks. The agent can check what is overdue, add follow-up tasks under the right day, or help you plan next week while you stay where you are working.
+
+I built an MCP server directly into Soonlane, an [open source Todoist alternative](/) organised by days. Below is how it works, what it refuses to do on purpose, and how it fits into a weekly workflow.
+
+## Why a task list needs guardrails for AI agents
+
+Giving an AI client access to your personal list is useful only if you trust what happens when a prompt goes slightly wrong. Most people hesitate for three sensible reasons:
+
+- **Deleting data by mistake.** An agent asked to "clean up last week's tasks" should never be able to wipe a project or permanently delete tasks you meant to move.
+- **Static API keys sitting in dotfiles.** Copying a long-lived personal token into five local config files makes it easy to leak and hard to revoke for just one app.
+- **Wrong dates from server clocks.** If the server computes "today" in UTC while you live in Warsaw or San Francisco, an agent checking your list late at night or early in the morning gets the wrong day and puts repeating tasks on the wrong schedule.
+
+Soonlane's MCP server is built around those three constraints from the start.
+
+## How Soonlane's MCP server works
+
+Soonlane serves a stateless streamable HTTP MCP endpoint at:
+
+```text
+https://api.soonlane.com/mcp
+```
+
+### OAuth sign-in instead of personal tokens
+
+There are no personal API tokens to create or paste into config files. Clients connect through OAuth 2.1, using either a Client ID Metadata Document (CIMD) or Dynamic Client Registration (DCR), and send you to Soonlane's Allow page in your browser.
+
+On that page you choose what the agent is allowed to do:
+
+- **Read only (`tasks:read`):** see your tasks, subtasks, completed history, projects and labels.
+- **Read and write (`tasks:write`):** everything above, plus adding, editing, rescheduling and completing tasks, logging goal progress, and creating or renaming projects and labels.
+
+Every connected client appears under **Connected agents** in the user menu with when it was last used. Clicking **Disconnect** deletes the connection and revokes its refresh tokens at once, so that client stops working on its next request. Connections unused for 30 days are removed automatically.
+
+### No delete tool, by design
+
+Soonlane exposes **7 read tools** and **12 write tools** over MCP:
+
+| Access                | Tools                                                                                                                                                                                                      |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Read (`tasks:read`)   | `list_tasks`, `search_tasks`, `get_task`, `list_subtasks`, `list_completed_tasks`, `list_projects`, `list_labels`                                                                                          |
+| Write (`tasks:write`) | `create_task`, `update_task`, `complete_task`, `uncomplete_task`, `reschedule_tasks`, `assign_label`, `unassign_label`, `log_progress`, `create_project`, `update_project`, `create_label`, `update_label` |
+
+Notice what is missing: there is no `delete_task`, no `delete_project`, no `delete_label` and no account endpoint. An agent can reorganize your week, move tasks between days, mark items done and reopen them, but permanent deletion stays something you do yourself in the app.
+
+If an agent connected with read-only access tries to call a write tool, Soonlane refuses it and returns a plain message telling you to reconnect with write access enabled.
+
+### Local dates and safe retries
+
+Every tool that depends on the calendar day (`list_tasks`, `complete_task`, `log_progress`, and goal edits in `update_task`) requires `today` as `YYYY-MM-DD` from your device or time zone. The server never guesses your day from UTC.
+
+For [repeating tasks](/blog/repeating-tasks), `complete_task` and `log_progress` also accept the `dueDate` the agent saw when it read the task. If an agent retries a timed-out call, Soonlane checks that the task is still due on that date before advancing it, so a retry cannot skip an occurrence or log progress onto next week's copy.
+
+## Three workflows that actually save time
+
+You do not need an autonomous agent running in the background for an MCP task server to pay off. The best uses are short, interactive prompts while you are already working:
+
+### 1. A five-minute weekly review
+
+If you already follow a Sunday routine like [planning your week with an Upcoming view](/blog/plan-your-week-with-an-upcoming-view), an agent with MCP access removes the manual triage:
+
+```text
+Read my overdue tasks, my Inbox, and what I completed over the last 7 days.
+Ask me which days are busy next week, then spread the remaining tasks
+across Monday to Friday without putting more than three priorities on one day.
+```
+
+Because `list_completed_tasks` and `list_tasks` return your real list, the agent sees what actually slipped instead of working from a copy you pasted in. For bigger backlogs, [what to do with overdue tasks](/blog/what-to-do-with-overdue-tasks) covers how to decide what stays and what moves.
+
+### 2. Capturing follow-ups without leaving your editor
+
+In Claude Code or Codex, when a bug investigation turns up two non-urgent cleanups, you can ask the agent to add them to a project for next Tuesday with a short note, without opening a browser tab and losing your train of thought.
+
+### 3. Breaking a vague deadline into subtasks
+
+Paste an outline or a set of project requirements into your AI client and ask it to create one parent task on the deadline and attach concrete subtasks under it. Soonlane supports subtasks up to 4 levels deep, so the main deadline stays visible in Upcoming while the steps sit cleanly underneath.
+
+## Connecting an AI client
+
+In any MCP client that supports remote HTTP servers with OAuth (such as Claude Code, Codex, Claude connectors, ChatGPT connectors or MCP aggregators like Executor):
+
+1. Add a remote MCP server pointing to `https://api.soonlane.com/mcp`.
+2. Sign in to Soonlane when the browser window opens.
+3. Review the requested permissions on the Allow page (keep read-only if you only want summaries, or enable write access for scheduling and task creation) and click **Allow**.
+
+When you want to pause or remove an app, open your user menu in Soonlane, choose **Connected agents**, and click **Disconnect**.
+
+## Availability and source code
+
+The MCP server is live today at `https://api.soonlane.com/mcp` and is currently open to every account while integrations are in early access (integrations, including connected agents and the calendar link, will move to the paid Pro plan when it launches).
+
+Like the rest of Soonlane, the OAuth authorization server, scope checks and MCP tool handlers are open source under AGPL-3.0 [on GitHub](https://github.com/Mnigos/soonlane), so you can inspect every line before connecting an agent to your tasks.
