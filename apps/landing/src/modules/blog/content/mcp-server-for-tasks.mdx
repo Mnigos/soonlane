@@ -42,12 +42,12 @@ Every connected client appears under **Connected agents** in the user menu with 
 
 ### No delete tool, by design
 
-Soonlane exposes **7 read tools** and **12 write tools** over MCP:
+Soonlane exposes **9 read tools** and **14 write tools** over MCP:
 
-| Access                | Tools                                                                                                                                                                                                      |
-| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Read (`tasks:read`)   | `list_tasks`, `search_tasks`, `get_task`, `list_subtasks`, `list_completed_tasks`, `list_projects`, `list_labels`                                                                                          |
-| Write (`tasks:write`) | `create_task`, `update_task`, `complete_task`, `uncomplete_task`, `reschedule_tasks`, `assign_label`, `unassign_label`, `log_progress`, `create_project`, `update_project`, `create_label`, `update_label` |
+| Access                | Tools                                                                                                                                                                                                                                                |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Read (`tasks:read`)   | `list_tasks`, `search_tasks`, `get_task`, `list_subtasks`, `list_completed_tasks`, `list_projects`, `list_labels`, `search_linear_issues`, `list_linear_issues`                                                                                      |
+| Write (`tasks:write`) | `create_task`, `update_task`, `complete_task`, `uncomplete_task`, `reschedule_tasks`, `assign_label`, `unassign_label`, `log_progress`, `create_project`, `update_project`, `create_label`, `update_label`, `pin_linear_issue`, `unpin_linear_issue` |
 
 Notice what is missing: there is no `delete_task`, no `delete_project`, no `delete_label` and no account endpoint. An agent can reorganize your week, move tasks between days, mark items done and reopen them, but permanent deletion stays something you do yourself in the app.
 
