@@ -1,6 +1,6 @@
 # Blog topics
 
-The landing page targets one search phrase, "open source Todoist alternative". Every post aims at its own longer phrase so no two pages compete for the same query, and links home once with that phrase as the link text. A new topic gets a row here before its post is written.
+The landing page targets one search phrase, "open source Todoist alternative". Every post aims at its own longer phrase so no two pages compete for the same query, and links home once with that phrase as the link text. A new topic gets a row here before its post is written. Engineering posts aim at developer communities (Hacker News, Lobsters, Reddit, newsletters) rather than a search phrase, and still link home once.
 
 Publishing a draft: set `draft: false` and `date` to the publish day, then open a `docs(blog): …` pull request ([docs/blog.md](blog.md)).
 
@@ -24,3 +24,4 @@ Two drafts go out each Tuesday, comparisons first, in the order of the schedule 
 | `soonlane-vs-things`                          | things 3 alternative for windows    | find a Things-style list that runs outside Apple devices       | published   |
 | `mcp-server-for-tasks`                        | mcp server for tasks                | connect Claude Code, Codex or ChatGPT to a personal task list  | published   |
 | `linear-personal-task-list`                   | linear personal task list           | pin Linear issues from multiple workspaces to a daily list     | published   |
+| `sharing-one-react-ui-between-tanstack-start-and-electrobun` | tanstack start electrobun | see how one React UI runs in a web app and a signed Mac app | published |

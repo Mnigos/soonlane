@@ -1,0 +1,248 @@
+---
+title: Sharing one React UI between TanStack Start and an Electrobun Mac app
+description: How Soonlane's Mac app went from a window on the web URL to bundling the same React screens, with bearer tokens, a loopback sign-in and enforced boundaries.
+date: '2026-12-19'
+draft: false
+---
+
+Soonlane is an [open source Todoist alternative](/): a personal task list organised by days. It has a web app built with TanStack Start and a Mac app built with [Electrobun](https://docs.electrobun.dev), and both render the same React screens from one workspace package, `@soonlane/app`.
+
+It did not start that way. The first Mac app was a native window pointed at the web URL. This post is about why I moved away from that, what the seam between the shared screens and the two host apps looks like, and what still hurts. Every file name and snippet below comes from the [repository](https://github.com/Mnigos/soonlane), and the decisions behind them are written down as ADRs in `docs/decisions`.
+
+## Version one: a window on the web app
+
+Electrobun is a desktop framework with a Bun main process and the system WebView on macOS (WKWebView), with Chromium available as an opt-in bundle. I picked it over Electron because Electron ships Chromium in every download and runs a Node main process, and over Tauri because Tauri needs Rust for the native side and uses the same WKWebView anyway.
+
+The first version ([ADR 0004](https://github.com/Mnigos/soonlane/blob/main/docs/decisions/0004-desktop-shell-with-electrobun.md)) did as little as possible. The window loaded the hosted web app. Navigation rules kept it on the app's origin and sent every other link to the system browser. An inline preload script set `<html data-shell="desktop">` before the page's own scripts ran, and the web app reacted only through a Tailwind `desktop:` variant: room for the traffic lights, a drag strip, no user-agent sniffing.
+
+That was a good first week. A web deploy updated the desktop UI with no app release, and the shell itself almost never changed. I had explicitly rejected bundling a copy of the UI, because it meant a second build, a decision about which origin the API calls go to, and the risk of drifting from the web app.
+
+## Where it broke down
+
+The problems showed up as soon as I added the things that make a Mac app worth installing.
+
+- **No network, no app.** A window on a URL shows nothing offline. Not an error screen of the app's own, just nothing.
+- **Quick Add loaded a page on every press.** [ADR 0010](https://github.com/Mnigos/soonlane/blob/main/docs/decisions/0010-desktop-quick-add-and-dock-badge.md) added a global ⌥Space shortcut that opens a small Quick Add window. Each press loaded `/quick-add` from the web app, so the window showed its background until the page rendered. For a shortcut you press many times a day, that flash is hard to ignore.
+- **Sign-in needed a custom URL scheme.** Google refuses OAuth inside embedded webviews, so sign-in had to happen in the system browser and come back somehow. [ADR 0007](https://github.com/Mnigos/soonlane/blob/main/docs/decisions/0007-desktop-sign-in-through-the-system-browser.md) used a `soonlane://` deep link carrying a PKCE-bound one-time code. That works on macOS only when the app sits in `/Applications`, because LaunchServices registers the scheme only for that copy, and Electrobun 2.0.6 does not register URL schemes on Windows at all.
+- **The page and the main process talked through a side door.** Quick Add closing and the Dock badge count were sent with `window.__electrobunSendToHost`, which the preload defines on every page, remote ones included. Two message shapes were written out by hand on both sides.
+- **The app could not have screens of its own.** Anything desktop-specific had to be a branch inside the web app.
+
+So on 2026-11-12 I decided the desktop app ships its own UI ([ADR 0015](https://github.com/Mnigos/soonlane/blob/main/docs/decisions/0015-desktop-app-with-its-own-ui.md)): a TanStack Router single-page app, built by Vite, loaded from Electrobun's `views://` scheme, rendering the same screens as the web app.
+
+## Moving the screens into a package
+
+At the time the screens worth sharing lived in the web app's `tasks`, `labels`, `shell` and `calendar` presentation folders, about 7k lines. Their outside imports were mostly the oRPC query utils (26 imports of `orpcQuery`), TanStack Router (11) and analytics (23), plus one import each from the identity module and the site constants.
+
+They could not go into `@soonlane/ui`, the primitives package, because that package has a rule: no router, no data fetching, no domain types. So they went into a new package, `packages/app`, published inside the workspace as `@soonlane/app`. It may import `@soonlane/ui`, `@soonlane/domain`, `@soonlane/contracts`, the analytics browser client, TanStack Query and TanStack Router. It never imports an app, Effect, TanStack Start, the database or anything server-only. Lint enforces the last part:
+
+```ts
+/** `@soonlane/app` renders inside every host app, so it never pulls in server code or the host's framework (ADR 0015). */
+const HOST_ONLY_IMPORTS = {
+	patterns: [
+		{
+			regex: String.raw`^(effect|@effect/|@tanstack/react-start)`,
+			message:
+				'@soonlane/app runs in every host app; Effect and TanStack Start stay in the apps (ADR 0015).',
+		},
+	],
+} as const satisfies ImportRestriction
+```
+
+Route files, loaders and layouts stayed in the host apps. Each host builds its own route tree and renders the package's screens inside it. Most screens moved with only their imports changed. The few that differed are what the seam below is for.
+
+## The seam: three things the host provides
+
+Everything a screen needs from its host comes through three entry points in `@soonlane/app`. A host calls the first two once at startup, before anything renders, and wraps the screens in the third.
+
+### `provideRpcLink`: how to reach the API
+
+The package owns the oRPC client and the TanStack Query utils, but not the transport. The host hands over an oRPC `ClientLink`, and a `DynamicLink` reads it on every call:
+
+```ts
+let hostLink: ClientLink<Record<never, never>> | undefined
+
+export function provideRpcLink(link: ClientLink<Record<never, never>>) {
+	hostLink = link
+}
+
+const rpc: RouterContractClient<Contract> = createORPCClient(
+	new DynamicLink(() => {
+		if (!hostLink)
+			throw new Error('Call provideRpcLink before the first API call.')
+
+		return hostLink
+	})
+)
+
+export const orpcQuery = createTanstackQueryUtils(rpc)
+```
+
+Screens keep calling `orpcQuery.tasks.list.queryOptions(...)` exactly as before. What differs is the link.
+
+On the web, one `RPCLink` serves both SSR and the browser. The browser calls the API host with its cookies. During SSR the link calls the API's internal URL directly and forwards only the visitor's session and consent cookies, so providing the link once at module scope does not share state between visitors: the per-request part lives inside the link.
+
+On desktop, the link never sends cookies at all:
+
+```ts
+export const apiLink = new RPCLink({
+	url: '/api/rpc',
+	origin: import.meta.env.API_URL,
+	headers: async () => {
+		const token = await desktopHost.readToken()
+
+		return token ? { authorization: `Bearer ${token}` } : {}
+	},
+	fetch: async (url, init) =>
+		await fetch(url, { ...init, credentials: 'omit' }),
+})
+```
+
+That difference is not a preference. A page served from `views://` is cross-site to the API, so a `SameSite=Lax` session cookie on the API's domain is never sent from it, and the webview has no way to get such a cookie into its own store. Better Auth's `bearer` plugin reads the session token from an `Authorization` header instead, so the API's session lookup needed no change.
+
+### `provideHostPorts`: the small side effects
+
+Shared hooks need a few things outside React: toasts, analytics, a signal that the app may have slept, and on desktop a way to talk to the main process. The port is deliberately DOM-free so a native host could provide it:
+
+```ts
+interface HostPorts {
+	showToast: (
+		message: string,
+		options?: { id?: string; action?: { label: string; onClick: () => void } }
+	) => void
+	dismissToast: (id: string) => void
+	capture: <TEvent extends keyof ClientEvents>(
+		event: TEvent,
+		properties: ClientEvents[TEvent]
+	) => void
+	/** Calls back when the app may have slept, such as a tab or app returning to the foreground; returns the unsubscribe. */
+	subscribeToResume: (onResume: () => void) => () => void
+	/** Only the desktop app: hands Quick Add and Dock badge messages to its main process. */
+	sendToDesktop?: (message: DesktopHostMessage) => void
+}
+```
+
+Both hosts pass sonner's `toast` and listen to `visibilitychange` for resume. The web passes the PostHog `capture`. The desktop app passes `capture: () => undefined`, because it does not ask for analytics consent yet, so it sends no events. It also passes `sendToDesktop`, and that single optional field is how the shared code knows where it runs:
+
+```ts
+export function isDesktopShell() {
+	return getHostPorts().sendToDesktop !== undefined
+}
+```
+
+No user agent, no global flag, no build-time constant in the package.
+
+### `HostAppContext` and `APP_PATHS`: what only the host knows, and where things live
+
+Some things are host knowledge that screens render: the user menu with its sign-out and account actions, the version and commit in the build info, the link to this build's release notes, the Linear connect page (an absolute URL on desktop, which opens in the system browser), and an optional Todoist import link that only the web app offers. Those go through a plain React context, `HostAppContext`, read with a `useHostApp()` hook that throws when the provider is missing.
+
+Routes are the other half. Both hosts serve the same app paths, declared once:
+
+```ts
+export const APP_PATHS = {
+	inbox: '/inbox',
+	upcoming: '/',
+	today: '/today',
+	search: '/search',
+	completed: '/completed',
+	label: '/labels/$name',
+	project: '/projects/$name',
+	/** Only the desktop app serves it, in its own window. */
+	quickAdd: '/quick-add',
+} as const
+```
+
+Every link in the package goes through these constants. The desktop router uses hash history, because `views://` serves files and a path in the URL would not survive a reload, but the paths themselves are identical. Even the main process imports `@soonlane/app/app-paths` to open the Quick Add window on `APP_PATHS.quickAdd`; lint allows that one entry point and only type imports from the rest of the package.
+
+## Signing in without a cookie
+
+With a bundled page the old cookie flow was gone, so sign-in changed too. It keeps ADR 0007's PKCE-bound one-time code and the deliberate click on "Open the desktop app" in the browser. The click matters: a page that redirected on its own would hand a code to any app that sent the owner a link with its own challenge.
+
+What changed is the return path. Instead of a `soonlane://` link, the browser redirects to `http://127.0.0.1:<port>/callback`, the loopback redirect from RFC 8252. Before opening the browser, the main process starts a listener on the literal address `127.0.0.1`, never `localhost`, which a hosts file could point elsewhere, on a port the OS picks:
+
+```ts
+Bun.serve({
+	hostname: LOOPBACK_HOST,
+	port: 0,
+	fetch: request => {
+		const received = readCallbackCode(request)
+
+		return received && Deferred.doneUnsafe(code, Effect.succeed(received))
+			? new Response(CALLBACK_PAGE, {
+					headers: {
+						'content-type': 'text/html; charset=utf-8',
+						'cache-control': 'no-store',
+					},
+				})
+			: new Response(null, { status: 404 })
+	},
+})
+```
+
+The first valid callback completes the sign-in, and every other request, a second callback included, gets a 404. The listener closes after the exchange, on cancel, or after 10 minutes; the code itself lasts 2 minutes from the click. The verifier never leaves the main process's memory, so an intercepted code is useless on its own. As a side effect, the app no longer has to sit in `/Applications` to sign in.
+
+The token's life after that:
+
+- The main process stores it in the macOS Keychain through `Bun.secrets`, one item per API origin, so a development build never reads production's token.
+- The page asks for it over Electrobun's typed RPC, which runs over a loopback WebSocket with per-webview AES-GCM encryption, and keeps it in a module variable. It is never written to `localStorage`, `sessionStorage` or any other page storage.
+- When the token changes, after a sign-in or sign-out from any window, the main process tells every page and the page reloads. A fresh page per session means no cache, pending mutation or view of the previous user survives.
+- Because any script on the page could ask for the token, the page's Content Security Policy lets scripts connect only to itself, the API origin and `ws://127.0.0.1:*` for the RPC socket.
+
+On the API side, the bundled page sends `Origin: views://app`. I had assumed it would be the opaque origin `null`; a spike showed otherwise. The API answers that exact origin's CORS without credentials and allows the `authorization` header, under a rule of its own. That origin never joins the list of trusted origins used for cookies and post-sign-in redirects. Any Electrobun app with a view named `app` sends the same origin, so it only selects the CORS answer; the bearer token is what authenticates. The `bearer` plugin also runs with `requireSignature: true`, so an unsigned session token is not accepted.
+
+## One workspace, two programs
+
+The desktop app is really two programs sharing one `package.json`: the Bun main process (Effect, the Electrobun main SDK, `bun:ffi`) and the page Vite bundles into `views://app`. Because they share dependencies, `effect` resolves just fine from a page file. A folder cannot keep them apart.
+
+At first the page lived in its own `src/view` tree with its own modules, so sign-in, updates and Quick Add each had half their code in one tree and half in the other. [ADR 0019](https://github.com/Mnigos/soonlane/blob/main/docs/decisions/0019-desktop-page-as-the-modules-presentation-layer.md) folded that into one module tree, `src/modules/<module>/{domain,application,infrastructure,presentation}`, the same layout as the web app and the API. The page is simply every module's `presentation/` layer, plus `view.tsx`, `router.tsx`, `routes/` and the two RPC clients in `platform/rpc/`. The page reaches the main process only through the RPC contract, `page-rpc.types.ts`, which it imports as a type.
+
+Three guards hold that line, because one would not be enough:
+
+1. **Two TypeScript programs.** `tsconfig.main.json` has `lib: ["ES2023", "WebWorker"]` and `types: ["bun"]`, with no DOM. `tsconfig.page.json` extends the React library config with `vite/client` types and no Bun. The root `tsconfig.json` only references the two, so the editor gives each file its own half's types, and `bun run typecheck` checks both.
+2. **A Vite build guard.** A small plugin in `vite.config.ts`, `pageBoundary`, fails the page build when its module graph reaches Effect, the Electrobun main SDK, Bun or Node built-ins, or any file under `src` that is not the page's. It matches resolved paths, so an alias or a re-export cannot hide an import. Type-only imports never reach the graph, which is why the RPC contract is fine.
+3. **Lint.** `oxlint.desktop.mts` scopes `no-restricted-imports` to the page and the main process and forbids imports across the boundary in both directions: no Effect, `bun:`, `node:` or `domain/` from the page, and no React, `@soonlane/ui` or `presentation/` from the main process. The repo's custom `soonlane/*` rules apply on top, so a desktop module's service is named after the module (`IdentityService`, `NavigationService`) like everywhere else.
+
+The guard and lint overlap on purpose. Lint catches the mistake in the editor; the build guard catches whatever lint's patterns miss.
+
+## Quick Add and the Dock badge
+
+With the page bundled, ⌥Space opens a second window on `APP_PATHS.quickAdd` from local files, with no network round trip for the page. The window is 600 × 136 points, has no title bar, is not resizable, stays on top, and is centered on the display under the cursor with its top a fifth of the way down the work area.
+
+The shortcut went through two versions. Electrobun's `GlobalShortcut` watches keys with an NSEvent global monitor, which needs Accessibility access and does not consume the key press: in another app's text field, ⌥Space also typed a non-breaking space. Todoist uses a Carbon hot key, so Soonlane does too. A small C file, `carbon-hot-key.c`, is compiled at launch with Bun's built-in TinyCC (`cc` from `bun:ffi`) and calls `RegisterEventHotKey`. macOS then hands the press only to Soonlane, the front app never types it, and no Accessibility prompt is needed. Presses arrive on the main thread, so the callback is a thread-safe `JSCallback` that reaches Bun's thread later.
+
+The Dock badge counts open tasks that are overdue or due today. Only the page can know that count, because "today" is the user's local day read on their device, never the server clock. So the shared package subscribes to the TanStack Query cache once, and whenever the Today list's query gets new data, optimistic updates included, it reports the count:
+
+```ts
+if (event.type === 'removed')
+	sendToDesktopHost({ type: 'dock-badge', count: 0 })
+if (list)
+	sendToDesktopHost({
+		type: 'dock-badge',
+		count: list.overdue.length + list.scheduled.length,
+	})
+```
+
+Electrobun has no badge API, and its native libraries export no badge symbol. The main process sets it through `bun:ffi` and the Objective-C runtime instead. Bun code never runs on the AppKit main thread, so it builds an `NSInvocation` of `setValue:forKeyPath:` with `sharedApplication.dockTile.badgeLabel` and sends it `performSelectorOnMainThread:withObject:waitUntilDone:`. A count of zero sends a nil label, which hides the badge.
+
+## Signing, notarizing and updates
+
+Pull requests that touch the desktop app build an unsigned Apple silicon app on a `macos-15` runner and upload the `.dmg` as a workflow artifact.
+
+Releases go through a separate job in `release.yml`. It imports the Developer ID certificate into a temporary keychain and runs `bun run package` with the signing secrets. `electrobun.config.ts` turns on `codesign` and `notarize` only when `ELECTROBUN_DEVELOPER_ID` is set, which keeps local and pull request builds unsigned. That also means a missing secret would quietly publish an unsigned app, so the job checks every signing secret first and fails if one is empty.
+
+Two small things saved me real time. Electrobun prints only a submission id and a status when notarization fails, so on failure the job greps the build log for rejected submissions and prints Apple's own log with `xcrun notarytool log`, which names the file and the reason. And the built-in updater reads its manifest from the latest GitHub Release, so the job uploads the update manifest last, on its own: once it is visible, every file it points to is already there.
+
+The bundled UI can be older than the API now, which the hosted page never was. On every page load the desktop router asks the API whether its version is still supported, and an app the API no longer serves goes to an update screen first. Until then, contract changes stay additive.
+
+## Trade-offs and what still hurts
+
+- **Apple silicon only.** The release job builds `stable-macos-arm64`. Windows was part of the plan in ADR 0015, which is why sign-in moved to a loopback redirect that works on both systems, but it has not shipped.
+- **Two build targets, two route trees.** The web app is TanStack Start with SSR; the desktop page is a Vite SPA with hash history. The screens are shared, the routes, loaders and layouts are not. Adding a view means wiring it twice.
+- **The package has to stay boring.** `@soonlane/app` cannot touch Effect, TanStack Start, server code or the DOM in its host ports. Most of the time that is free. Sometimes a convenient import is one lint error away and the right fix is another field on the seam.
+- **UI releases are app releases.** With the hosted page, a web deploy updated the Mac app. Now a UI fix reaches desktop users only through the updater, and the API has to keep serving older app versions.
+- **Separate caches per window.** The Quick Add window and the main window each have their own query client. A task added in Quick Add appears in the main window on its next refetch. The badge updates at once, because Quick Add reports before it closes.
+- **Electrobun is young.** It is pinned to 2.0.6 exactly. The npm package is a bootstrap that downloads a toolchain and projects the real SDK into `.hutch/devkit`, so typecheck and lint need `bun run sdk` first. Some things I needed, a Dock badge and a hot key that consumes its press, meant dropping to the Objective-C runtime and C through `bun:ffi`.
+- **Still online-first.** The bundled page loads without a network and shows its own no-connection screen instead of a blank window, and reloads its data when the connection returns. Tasks still come from the API.
+
+If I started again, I would skip the window on the web URL and build the seam first. It was a good way to learn what a desktop version of the app actually needed, but every native feature I added made it a little more awkward.
+
+The code is on [GitHub](https://github.com/Mnigos/soonlane) under AGPL-3.0. If you want to run the whole thing yourself, the [self-hosted guide](/blog/self-hosted-todoist-alternative) covers the server side, and the [MCP server post](/blog/mcp-server-for-tasks) covers the other client that talks to the same API.
