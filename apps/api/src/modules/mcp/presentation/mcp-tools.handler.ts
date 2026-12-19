@@ -30,7 +30,24 @@ export function listMcpTools({
  */
 export function createMcpServer(options: CreateMcpServerOptions) {
 	const server = new McpServer(
-		{ name: 'soonlane', title: 'Soonlane', version: options.version },
+		{
+			name: 'soonlane',
+			title: 'Soonlane',
+			version: options.version,
+			websiteUrl: options.landingUrl,
+			icons: [
+				{
+					src: `${options.landingUrl}/favicon.svg`,
+					mimeType: 'image/svg+xml',
+					sizes: ['any'],
+				},
+				{
+					src: `${options.landingUrl}/favicon.png`,
+					mimeType: 'image/png',
+					sizes: ['192x192'],
+				},
+			],
+		},
 		{
 			capabilities: { tools: { listChanged: false } },
 			instructions: INSTRUCTIONS,

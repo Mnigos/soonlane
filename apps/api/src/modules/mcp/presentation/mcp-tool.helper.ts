@@ -43,6 +43,7 @@ export interface McpToolResult {
 export interface CreateMcpServerOptions {
 	grant: McpGrant
 	version: string
+	landingUrl: string
 	run: McpToolRunner
 }
 

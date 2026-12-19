@@ -36,6 +36,13 @@ export const Route = createRootRoute({
 			{ rel: 'stylesheet', href: appCss },
 			{ rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' },
 			{
+				rel: 'icon',
+				href: '/favicon.png',
+				sizes: '192x192',
+				type: 'image/png',
+			},
+			{ rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
+			{
 				rel: 'alternate',
 				type: 'application/rss+xml',
 				title: BLOG_TITLE,
