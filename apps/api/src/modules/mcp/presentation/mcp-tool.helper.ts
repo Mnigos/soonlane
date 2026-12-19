@@ -23,6 +23,10 @@ export const WRITE_TOOL_NAMES = [
 	'assign_label',
 	'unassign_label',
 	'log_progress',
+	'create_project',
+	'update_project',
+	'create_label',
+	'update_label',
 ] as const
 export type McpToolName =
 	| (typeof READ_TOOL_NAMES)[number]

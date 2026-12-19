@@ -7,6 +7,10 @@ import type {
 import {
 	completeTaskInputSchema,
 	completeTaskToolInputSchema,
+	createLabelInputSchema,
+	createLabelToolInputSchema,
+	createProjectInputSchema,
+	createProjectToolInputSchema,
 	createTaskInputSchema,
 	createTaskToolInputSchema,
 	editTaskInputSchema,
@@ -18,9 +22,15 @@ import {
 	taskLabelToolInputSchema,
 	uncompleteTaskInputSchema,
 	uncompleteTaskToolInputSchema,
+	updateLabelInputSchema,
+	updateLabelToolInputSchema,
+	updateProjectInputSchema,
+	updateProjectToolInputSchema,
 	updateTaskToolInputSchema,
 } from '@soonlane/contracts'
 import { Effect } from 'effect'
+import { LabelsService } from '@/modules/labels/application/labels.service'
+import { ProjectsService } from '@/modules/projects/application/projects.service'
 import { TasksService } from '@/modules/tasks/application/tasks.service'
 import {
 	McpToolInputInvalid,
@@ -71,7 +81,7 @@ export function registerWriteTools(
 		{
 			title: 'Add a task',
 			description:
-				"Adds a task to the user's list and returns it. Without `projectId` or `parentId` it goes to the Inbox; with `parentId` it becomes a subtask in its parent's project. A `projectId` or `parentId` that is not the user's answers not found; a completed parent, one 4 levels down or one with 50 subtasks refuses the subtask. Does not create projects or labels; list_projects and list_labels give their ids.",
+				"Adds a task to the user's list and returns it. Without `projectId` or `parentId` it goes to the Inbox; with `parentId` it becomes a subtask in its parent's project. A `projectId` or `parentId` that is not the user's answers not found; a completed parent, one 4 levels down or one with 50 subtasks refuses the subtask. Use list_projects and list_labels for existing ids, or create_project and create_label to add new ones.",
 			inputSchema: createTaskToolInputSchema,
 			annotations: { ...WRITES, destructiveHint: false, idempotentHint: false },
 		},
@@ -186,7 +196,7 @@ export function registerWriteTools(
 		{
 			title: 'Add a label to a task',
 			description:
-				"Adds one of the user's labels to one of their tasks and returns the task; a label it already has stays once. A label or task id that is not the user's answers not found. Does not create labels.",
+				"Adds one of the user's labels to one of their tasks and returns the task; a label it already has stays once. A label or task id that is not the user's answers not found. Use list_labels for existing ids, or create_label to add a new one.",
 			inputSchema: taskLabelToolInputSchema,
 			annotations: { ...WRITES, destructiveHint: false, idempotentHint: true },
 		},
@@ -249,6 +259,98 @@ export function registerWriteTools(
 						input.amount,
 						input
 					)
+				})
+			)
+	)
+
+	server.registerTool(
+		'create_project',
+		{
+			title: 'Add a project',
+			description:
+				"Creates a named project in the user's sidebar and returns it. Answers conflict if a project with that name already exists.",
+			inputSchema: createProjectToolInputSchema,
+			annotations: { ...WRITES, destructiveHint: false, idempotentHint: false },
+		},
+		async args =>
+			await run(
+				'create_project',
+				Effect.gen(function* () {
+					const input = yield* parseInput(createProjectInputSchema, args)
+					const projectsService = yield* ProjectsService
+
+					return { project: yield* projectsService.create(ownerId, input) }
+				})
+			)
+	)
+
+	server.registerTool(
+		'update_project',
+		{
+			title: 'Rename a project',
+			description:
+				"Renames one of the user's projects and returns it. Answers not found for an id that is not one of the user's projects, or conflict if the new name is already taken.",
+			inputSchema: updateProjectToolInputSchema,
+			annotations: { ...WRITES, destructiveHint: false, idempotentHint: true },
+		},
+		async args =>
+			await run(
+				'update_project',
+				Effect.gen(function* () {
+					const { id, ...changes } = yield* parseInput(
+						updateProjectInputSchema,
+						args
+					)
+					const projectsService = yield* ProjectsService
+
+					return {
+						project: yield* projectsService.update(ownerId, id, changes),
+					}
+				})
+			)
+	)
+
+	server.registerTool(
+		'create_label',
+		{
+			title: 'Add a label',
+			description:
+				"Creates a label in the user's sidebar with an optional palette color and returns it. Answers conflict if a label with that name already exists.",
+			inputSchema: createLabelToolInputSchema,
+			annotations: { ...WRITES, destructiveHint: false, idempotentHint: false },
+		},
+		async args =>
+			await run(
+				'create_label',
+				Effect.gen(function* () {
+					const input = yield* parseInput(createLabelInputSchema, args)
+					const labelsService = yield* LabelsService
+
+					return { label: yield* labelsService.create(ownerId, input) }
+				})
+			)
+	)
+
+	server.registerTool(
+		'update_label',
+		{
+			title: 'Edit a label',
+			description:
+				"Renames one of the user's labels, changes or clears its color, or both, and returns it. Answers not found for an id that is not one of the user's labels, or conflict if the new name is already taken.",
+			inputSchema: updateLabelToolInputSchema,
+			annotations: { ...WRITES, destructiveHint: false, idempotentHint: true },
+		},
+		async args =>
+			await run(
+				'update_label',
+				Effect.gen(function* () {
+					const { id, ...changes } = yield* parseInput(
+						updateLabelInputSchema,
+						args
+					)
+					const labelsService = yield* LabelsService
+
+					return { label: yield* labelsService.update(ownerId, id, changes) }
 				})
 			)
 	)
