@@ -3,10 +3,36 @@ import {
 	DURATION_MINUTES_MIN,
 } from '../tasks/task.constants'
 
+/** Anything that may carry a planned length, such as a task. */
+interface DurationCarrier {
+	durationMinutes?: number
+}
+
 const MILLISECONDS_PER_MINUTE = 60_000
+const MINUTES_PER_HOUR = 60
 /** `HH:MM` within an ISO timestamp. */
 const ISO_TIME_START = 11
 const ISO_TIME_END = 16
+
+/** A length of time in whole minutes: "20 min", "3 h", "1 h 40 min". */
+export function formatDuration(minutes: number) {
+	const hours = Math.floor(minutes / MINUTES_PER_HOUR)
+	const rest = minutes % MINUTES_PER_HOUR
+
+	return [hours > 0 && `${hours} h`, rest > 0 && `${rest} min`]
+		.filter(Boolean)
+		.join(' ')
+}
+
+/** The planned minutes of the tasks given, from those with a duration; 0 when none has one. */
+export function sumDurationMinutes(
+	tasks: readonly Readonly<DurationCarrier>[]
+) {
+	return tasks.reduce(
+		(total, { durationMinutes }) => total + (durationMinutes ?? 0),
+		0
+	)
+}
 
 export function isDurationInRange(minutes: number) {
 	return (

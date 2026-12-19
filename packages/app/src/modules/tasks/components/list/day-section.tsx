@@ -1,5 +1,10 @@
 import type { Task } from '@soonlane/contracts'
-import { type CalendarDate, getDayHeading } from '@soonlane/domain'
+import {
+	type CalendarDate,
+	formatDuration,
+	getDayHeading,
+	sumDurationMinutes,
+} from '@soonlane/domain'
 import { cn } from '@soonlane/ui/cn'
 import { type Ref, useState } from 'react'
 import { getHostPorts } from '../../../../host-ports.client'
@@ -40,6 +45,7 @@ export function DaySection({
 	const [isCompletedOpen, setIsCompletedOpen] = useState(false)
 	const headingId = `day-${date}-heading`
 	const completedId = `day-${date}-completed`
+	const plannedMinutes = sumDurationMinutes(tasks)
 
 	function openComposer() {
 		setOpenEditorId(date)
@@ -65,15 +71,24 @@ export function DaySection({
 			ref={ref}
 		>
 			<div className="flex items-center justify-between gap-4 border-b pb-2">
-				<h2
-					className={cn(
-						'text-sm font-semibold',
-						date === today ? 'text-foreground' : 'text-muted-foreground'
+				<div className="flex min-w-0 items-baseline gap-2">
+					<h2
+						className={cn(
+							'text-sm font-semibold',
+							date === today ? 'text-foreground' : 'text-muted-foreground'
+						)}
+						id={headingId}
+					>
+						{getDayHeading(date, today)}
+					</h2>
+
+					{plannedMinutes > 0 && (
+						<p className="text-caption whitespace-nowrap text-muted-foreground tabular-nums">
+							<span className="sr-only">Planned: </span>
+							{formatDuration(plannedMinutes)}
+						</p>
 					)}
-					id={headingId}
-				>
-					{getDayHeading(date, today)}
-				</h2>
+				</div>
 
 				{completed && completed.length > 0 && (
 					<CompletedToggle
