@@ -1,6 +1,7 @@
 import {
 	DURATION_MINUTES_MAX,
 	DURATION_MINUTES_MIN,
+	formatDuration,
 	isDurationInRange,
 } from '@soonlane/domain'
 import { cn } from '@soonlane/ui/cn'
@@ -34,18 +35,12 @@ const PRESETS = [
 ] as const
 const NONE = 'none'
 const CUSTOM = 'custom'
-const MINUTES_PER_HOUR = 60
 
-/** "20 min", "3 h", "1 h 40 min"; a preset keeps its own label ("1.5 h"). */
-function formatDuration(minutes: number) {
-	const hours = Math.floor(minutes / MINUTES_PER_HOUR)
-	const rest = minutes % MINUTES_PER_HOUR
-
+/** A preset keeps its own label ("1.5 h"); any other length reads "1 h 40 min". */
+function formatDurationLabel(minutes: number) {
 	return (
 		PRESETS.find(preset => preset.minutes === minutes)?.label ??
-		[hours > 0 && `${hours} h`, rest > 0 && `${rest} min`]
-			.filter(Boolean)
-			.join(' ')
+		formatDuration(minutes)
 	)
 }
 
@@ -120,7 +115,7 @@ export function DurationMenu({ value, onChange }: Readonly<DurationMenuProps>) {
 					aria-label={
 						value === undefined
 							? undefined
-							: `Duration ${formatDuration(value)}`
+							: `Duration ${formatDurationLabel(value)}`
 					}
 					className={cn(
 						FOOTER_BUTTON_CLASS,
@@ -130,7 +125,7 @@ export function DurationMenu({ value, onChange }: Readonly<DurationMenuProps>) {
 				>
 					<Hourglass aria-hidden strokeWidth={1.5} />
 
-					{value === undefined ? 'Duration' : formatDuration(value)}
+					{value === undefined ? 'Duration' : formatDurationLabel(value)}
 				</MenuTrigger>
 
 				{/* Custom returns no focus: its field replaces the trigger, and Base UI's fallback (the date chip) would blur the field and close it. */}
