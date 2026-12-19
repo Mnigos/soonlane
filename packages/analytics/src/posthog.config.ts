@@ -1,59 +1,18 @@
 import type { PostHogConfig } from 'posthog-js'
 import { getSharedCookieDomains } from './consent.helper'
 import { saveCookie } from './utils/cookie.util'
+import {
+	type RouteSegments,
+	withoutPrivateParams,
+} from './utils/private-route.util'
 
 const ABSOLUTE_URL = /^https?:\/\//u
 const URL_OR_PATH = /^(?:https?:\/\/|\/(?!\/))/u
 /** Resolves bare paths so URL can parse them; never part of a sent URL. */
 const PATH_ORIGIN = 'http://path.invalid'
 const POSTHOG_STORAGE_KEY = /^(?:__)?ph_|^_postHogToolbarParams$/u
-/** `$name` or `{$name}.ext` in a route path. */
-const ROUTE_PARAM = /^\{?\$(\w+)/u
 /** The parameters a sign-in hand-off puts in a query or a fragment: its challenge, its one-time code and the app's verifier. */
 const HAND_OFF_PARAMS = ['challenge', 'code', 'verifier']
-/** A private route's path split into segments. */
-type RouteSegments = string[]
-
-function paramName(segment: string) {
-	return ROUTE_PARAM.exec(segment)?.[1]
-}
-
-/** Compares a path segment as the router sees it; a malformed escape compares as written. */
-function toRouteSegment(segment: string) {
-	try {
-		return decodeURIComponent(segment).toLowerCase()
-	} catch {
-		return segment.toLowerCase()
-	}
-}
-
-/** The router decodes paths and matches them case-insensitively, so `/%4Cabels/Work` is the label route too. */
-function withoutPrivateParams(
-	privateRoutes: readonly RouteSegments[],
-	pathname: string
-) {
-	const segments = pathname.split('/')
-	const route = privateRoutes.find(
-		routeSegments =>
-			routeSegments.length <= segments.length &&
-			routeSegments.every(
-				(segment, index) =>
-					paramName(segment) !== undefined ||
-					segment === toRouteSegment(segments[index] ?? '')
-			)
-	)
-
-	if (!route) return pathname
-
-	return [
-		...route.map(segment => {
-			const name = paramName(segment)
-
-			return name === undefined ? segment : `:${name}`
-		}),
-		...segments.slice(route.length),
-	].join('/')
-}
 
 function carriesHandOffParam({ searchParams, hash }: URL) {
 	const hashParams = new URLSearchParams(hash.slice(1))

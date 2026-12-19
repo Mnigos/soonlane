@@ -1,5 +1,6 @@
 import { RPCHandler } from '@orpc/server/fetch'
 import { DESKTOP_PAGE_ORIGIN } from '@soonlane/auth'
+import { stagingRouter } from '../staging/staging.router'
 import { RPC_PREFIX } from './rpc-prefix.constants'
 import type { RpcContext } from './rpc.context'
 import { router } from './rpc.router'
@@ -24,12 +25,16 @@ function isAllowedOrigin(
 		: trustedOrigins.includes(origin)
 }
 
+/** `isStaging` adds `staging.fail`, which the error reporting runbook calls; every other environment answers it 404. */
 export function createRpcHandler(
 	buildContext: ContextBuilder,
 	trustedOrigins: readonly string[],
-	reportError?: ErrorReporter
+	reportError?: ErrorReporter,
+	isStaging = false
 ) {
-	const handler = new RPCHandler(router)
+	const handler = new RPCHandler(
+		isStaging ? { ...router, ...stagingRouter } : router
+	)
 
 	return async function handleRpc(request: Request): Promise<Response> {
 		const origin = request.headers.get('origin')
