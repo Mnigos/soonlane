@@ -1,3 +1,7 @@
+import { existsSync, readdirSync, rmSync } from 'node:fs'
+import { constants } from 'node:os'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { sentryTanstackStart } from '@sentry/tanstackstart-react/vite'
 import { readBuildInfo } from '@soonlane/vite-config/build-info'
 import { readSourceMapUpload } from '@soonlane/vite-config/source-map-upload'
@@ -57,6 +61,28 @@ const BROWSER_SAFE_PLATFORM_FILES = [
 	'**/platform/rpc/rpc-serializer.constants.ts',
 ]
 
+/** Where the client build and Nitro write, and where the plugin's hidden maps stay until it deletes them after the upload. */
+const OUTPUT_DIRECTORY = fileURLToPath(new URL('.output', import.meta.url))
+
+/**
+ * A SIGINT or SIGTERM ends the build before the plugin deletes its maps, so this deletes the maps already in `.output`
+ * and exits with the signal's code. The upload runs in this process, so there is no child to stop.
+ */
+function deleteMapsOnSignal() {
+	for (const signal of ['SIGINT', 'SIGTERM'] as const)
+		process.once(signal, () => {
+			if (existsSync(OUTPUT_DIRECTORY))
+				for (const file of readdirSync(OUTPUT_DIRECTORY, {
+					recursive: true,
+					encoding: 'utf-8',
+				}))
+					if (file.endsWith('.map'))
+						rmSync(path.join(OUTPUT_DIRECTORY, file), { force: true })
+
+			process.exit(128 + constants.signals[signal])
+		})
+}
+
 /**
  * Uploads the client's and the server's source maps to Rethrows, last among the plugins, and nothing without
  * `SENTRY_AUTH_TOKEN`, so that build is the same as one without Sentry's plugin. The plugin turns on hidden maps,
@@ -76,6 +102,8 @@ function sourceMapUploadPlugins() {
 		throw new Error(
 			'SENTRY_AUTH_TOKEN is set and NODE_ENV is development, where the source map plugin uploads nothing (docs/error-reporting.md)'
 		)
+
+	deleteMapsOnSignal()
 
 	return sentryTanstackStart({
 		sentryUrl: upload.url,
