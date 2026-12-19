@@ -1,0 +1,78 @@
+---
+title: 'Linear personal task list: pin issues from every workspace to your day'
+description: Keep a personal task list next to Linear. Pin issues from one or more workspaces to your tasks, see their live status, and never copy them by hand.
+date: '2026-12-19'
+draft: false
+---
+
+Linear is good at tracking a team's work. It is not where most people plan their own day. The issue you need to review before standup sits next to "call the dentist" and "renew the domain", and those two will never be Linear issues.
+
+So you keep a personal task list on the side. The trouble starts when a task in that list is really a Linear issue. You copy the title over, maybe the link, and from then on you have two copies of the same thing. The issue moves to In Review, someone renames it, it gets cancelled, and your list still says what it said on Monday.
+
+I wanted a Linear personal task list that points at the issue instead of copying it. Soonlane, an [open source Todoist alternative](/) organised by days, now does that. Below is how it works and what it will not do.
+
+## Why copying issues into a to-do list drifts
+
+Most ways of combining Linear with a personal list copy data in one direction or both:
+
+- **Copying by hand.** You paste a title and a link into a task. The title goes stale the first time someone edits it, and the status was never there to begin with.
+- **Syncing issues as tasks.** A sync turns every assigned issue into a task. Your list fills with work you never chose for today, and completing a task may or may not close the issue, depending on how the sync was set up.
+- **Writing back to Linear.** Some tools ask for write access so they can change an issue's state when you tick a box. That is a lot of trust to give a to-do app, and it is easy to close an issue by accident.
+
+Soonlane does none of these. Issues stay in Linear, and your task holds a pin that points at one.
+
+## How pinning works in Soonlane
+
+### Connect one or more workspaces, read only
+
+Open the user menu and choose **Connect Linear**. Linear asks you to allow access, and Soonlane only asks for the `read` scope. If you work in more than one Linear workspace, for a day job and a side project for example, choose **Connect another workspace** in the same menu and pick the other one.
+
+Each workspace is its own connection. Disconnecting one revokes Soonlane's access to it in Linear and leaves the others alone.
+
+### Pin issues to a task
+
+Open a task's edit card and click the **Linear** chip. The picker lists your open assigned issues first. You can also search, or paste an issue link. With several workspaces connected, each issue shows its workspace's name in a small caption, so two `ENG-12` issues from different workspaces are easy to tell apart.
+
+A task holds up to 10 pinned issues, and each subtask has its own 10. That fits a task like "Ship the billing page" with a handful of issues under it, while the steps sit in subtasks.
+
+### Or just type the identifier
+
+You do not have to open the picker at all. Type an issue's identifier as a word in the task's title or description, such as `SOON-236` or `[SOON-236]`, and Soonlane pins that issue when you save the task. The identifier stays in your text as you wrote it. If it does not match an issue in any connected workspace, it stays plain text and nothing is pinned.
+
+This works in the composer when you add a task, so "Review SOON-236 before standup" under Tuesday becomes a task with the issue already pinned.
+
+### Live status when you open a task
+
+Soonlane stores only what it needs to show a pin without Linear: the issue's identifier, title and link at the moment you pinned it. Status is never stored. When you open a task, Soonlane asks Linear for the current title and status of all its pins in one request, and each pin shows a status ring in Linear's color for that state.
+
+A task row in Upcoming or Today shows the first pinned issue's identifier, with "+2" if there are more, so you can see which tasks are tied to Linear without opening them. A click on a pin opens the issue in Linear.
+
+If Linear cannot be read, the pin still shows the stored title and opens the issue, with a note that the current status could not be loaded.
+
+## What Soonlane never does with Linear
+
+These are deliberate limits, not missing features:
+
+- It never copies issues as tasks. Nothing appears in your list unless you pin it to a task you made.
+- It never writes to Linear. Completing a task does not touch the issue, and the Linear picker says so before you connect: "Soonlane only reads your issues and never changes anything in Linear."
+- It never keeps pins in sync behind your back. The status is read live when you open the task, and that is all.
+
+Disconnecting a workspace keeps its pins as plain links, so old tasks still open the right issue. Connect the same workspace again and those pins show live status again.
+
+## On iPhone
+
+The iPhone app lists a task's pinned issues in its details under "Linear issues", and a tap opens the issue in Linear. Pinning and unpinning happen on the web and in the Mac app.
+
+## A day with a Linear personal task list
+
+A typical morning looks like this. Open Today. Overdue sits on top, then today's tasks. Two of them carry Linear identifiers on their rows. Open one, see that its issue moved to In Review overnight, and complete the task, since your part is done. The issue itself stays where your team put it.
+
+If you plan on Sunday, the same idea applies to the week. [Planning your week with an Upcoming view](/blog/plan-your-week-with-an-upcoming-view) covers spreading work across days, and pinned issues just travel with the tasks you move.
+
+If you use an AI client such as Claude Code or Codex, the [MCP server for tasks](/blog/mcp-server-for-tasks) lets it read, add or reschedule tasks in the same list while you keep pinning issues yourself.
+
+## Availability
+
+Linear pins are live for every account. Like connected agents and the calendar link, Linear will move to the paid Pro plan when it launches, and the task list itself stays free. If you want the longer story of why Soonlane is a list of days rather than a project tracker, read [why I built it](/blog/why-soonlane).
+
+The Linear connection, the token handling and the pin queries are open source under AGPL-3.0 [on GitHub](https://github.com/Mnigos/soonlane), like the rest of the app.
