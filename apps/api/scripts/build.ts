@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
+import { constants } from 'node:os'
 import path from 'node:path'
 import { SentryCli } from '@sentry/cli'
 import { readBuildInfo } from '@soonlane/vite-config/build-info'
@@ -12,7 +13,7 @@ import {
  * Bundles the API into `dist`, inlining `APP_COMMIT` only from `commit.env`. With `SENTRY_AUTH_TOKEN` it also writes
  * external source maps, injects debug IDs with sentry-cli, checks that every bundle registers its ID, and uploads the
  * maps to Rethrows; a failed step fails the build. Without the token it never looks for sentry-cli. Every exit deletes
- * the `.map` files from `dist`, so a failed upload leaves none behind.
+ * the `.map` files from `dist`, so a failed upload leaves none behind; a SIGINT or SIGTERM stops the running step first.
  */
 const APP_DIRECTORY = path.resolve(import.meta.dir, '..')
 const OUT_DIRECTORY = path.join(APP_DIRECTORY, 'dist')
@@ -31,9 +32,14 @@ const DEBUG_ID_REGISTRATION = '_sentryDebugIds[n]="'
 const { APP_COMMIT: _inheritedCommit, ...buildEnv } = process.env
 /**
  * sentry-cli reads no `.env` file, checks for no update, and never ends a failed command with 0, which an inherited
- * `SENTRY_ALLOW_FAILURE` makes it do. The URL, organization and project are its arguments.
+ * `SENTRY_ALLOW_FAILURE` makes it do. The URL, organization and project are its arguments. `SENTRY_BINARY_PATH` goes
+ * too: `uploadMaps` always runs the pinned native binary.
  */
-const { SENTRY_ALLOW_FAILURE: _allowFailure, ...inheritedCliEnv } = process.env
+const {
+	SENTRY_ALLOW_FAILURE: _allowFailure,
+	SENTRY_BINARY_PATH: _binaryPath,
+	...inheritedCliEnv
+} = process.env
 const cliEnv = {
 	...inheritedCliEnv,
 	SENTRY_LOAD_DOTENV: '0',
@@ -41,20 +47,33 @@ const cliEnv = {
 }
 
 type Env = Record<string, string | undefined>
+type Signal = 'SIGINT' | 'SIGTERM'
 
+/** The step running now, which a signal stops and waits for before the maps are deleted. */
+let runningChild: ReturnType<typeof Bun.spawn> | undefined
+/** Set by a signal, so no further step or upload attempt starts. */
+let stopping = false
+
+/** Whether the command exited with 0; Bun resolves a child ended by a signal to 128 plus the signal's number. */
 async function run(command: string[], env: Env) {
+	if (stopping) return false
+
 	const child = Bun.spawn(command, {
 		cwd: APP_DIRECTORY,
 		env,
 		stdio: ['ignore', 'inherit', 'inherit'],
 	})
 
-	return (await child.exited) === 0
+	runningChild = child
+	const exitCode = await child.exited
+	runningChild = undefined
+
+	return exitCode === 0
 }
 
 async function runWithRetries(command: string[], attempt = 1) {
 	if (await run(command, cliEnv)) return true
-	if (attempt === UPLOAD_ATTEMPTS) return false
+	if (stopping || attempt === UPLOAD_ATTEMPTS) return false
 
 	console.warn(`Upload attempt ${attempt} of ${UPLOAD_ATTEMPTS} failed`)
 	await Bun.sleep(UPLOAD_RETRY_DELAY_MS)
@@ -121,6 +140,8 @@ async function registersDebugIds() {
  */
 async function uploadMaps({ url, org, projects }: SourceMapUpload) {
 	const { commit } = readBuildInfo(new URL('..', import.meta.url))
+	// `getPath` prefers an inherited `SENTRY_BINARY_PATH`, which could name the Node wrapper that exits 0 on a signal.
+	delete process.env.SENTRY_BINARY_PATH
 	const cli = [SentryCli.getPath(), '--url', url, 'sourcemaps']
 
 	await dropBunDebugIds()
@@ -174,8 +195,23 @@ async function deleteMaps() {
 	if (!existsSync(OUT_DIRECTORY)) return
 
 	for await (const map of new Bun.Glob('**/*.map').scan(OUT_DIRECTORY))
-		await rm(path.join(OUT_DIRECTORY, map))
+		await rm(path.join(OUT_DIRECTORY, map), { force: true })
 }
+
+/**
+ * A signal ends the process without the `finally` below, for example between upload attempts, so it stops the
+ * running step, waits for it, deletes the maps and exits with the signal's code.
+ */
+async function stopOnSignal(signal: Signal) {
+	stopping = true
+	runningChild?.kill(signal)
+	await runningChild?.exited
+	await deleteMaps()
+	process.exit(128 + constants.signals[signal])
+}
+
+for (const signal of ['SIGINT', 'SIGTERM'] as const)
+	process.once(signal, () => void stopOnSignal(signal))
 
 try {
 	if (!(await build())) process.exitCode = 1
