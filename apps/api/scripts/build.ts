@@ -27,7 +27,6 @@ const UPLOAD_RETRY_DELAY_MS = 15_000
 const BUN_DEBUG_ID_LINE = /\n\/\/# debugId=[\dA-Fa-f-]+\n?$/u
 /** sentry-cli's snippet that registers a bundle's debug ID with the SDK at run time. */
 const DEBUG_ID_REGISTRATION = '_sentryDebugIds[n]="'
-const upload = readSourceMapUpload()
 /** A commit inherited from the shell would win over `commit.env`. */
 const { APP_COMMIT: _inheritedCommit, ...buildEnv } = process.env
 /**
@@ -141,7 +140,13 @@ async function uploadMaps({ url, org, projects }: SourceMapUpload) {
 	])
 }
 
+/**
+ * Reads the upload settings first, so settings that fail their check (a required token missing, a foreign URL) fail
+ * the build inside the `try` whose `finally` deletes the maps an interrupted earlier build left in `dist`.
+ */
 async function build() {
+	const upload = readSourceMapUpload()
+
 	// A reused workspace could hold an earlier build's bundles, which `inject` and the upload would pick up with these.
 	await rm(OUT_DIRECTORY, { recursive: true, force: true })
 
