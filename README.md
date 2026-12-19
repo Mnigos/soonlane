@@ -48,12 +48,15 @@ People sign in with Google, with a six-digit code sent to their email, or with e
 | `SOONLANE_VERSION`                           | no       | The image tag. Defaults to `latest` for the newest release. Use a version like `0.3.0`, or `main` for the latest commit.                                     |
 | `TODOIST_CLIENT_ID`, `TODOIST_CLIENT_SECRET` | no       | Set both or neither. Configures a Todoist app for Import from Todoist with the redirect URI `<SOONLANE_URL>/api/auth/callback/todoist`.                      |
 | `LINEAR_CLIENT_ID`, `LINEAR_CLIENT_SECRET`   | no       | Set both or neither. Configures a public Linear app for Connect Linear in the user menu with the redirect URI `<SOONLANE_URL>/api/auth/callback/linear`.     |
+| `MCP_DYNAMIC_REGISTRATION`                   | no       | Set `true` to let AI agents that connect to `<SOONLANE_URL>/mcp` register their own OAuth client. Defaults to `false`.                                       |
 
 The API checks its settings on startup. If a variable is missing or malformed, the API stops and names it in the logs (`docker compose logs api`). With neither Google nor the email settings, it stops with `Set up a way to sign in`. With `EMAIL_FROM` but no `SMTP_URL` or `RESEND_API_KEY`, with one of those but no `EMAIL_FROM`, or with both, it stops with `Set EMAIL_FROM with exactly one of RESEND_API_KEY and SMTP_URL`. The sign-in screen offers only the methods you set up.
 
 The API answers every code request the same way, even when the mail fails. If a code never arrives, look for `[Email] A sign-in code was not sent` in `docker compose logs api`, followed by the SMTP error code or Resend's HTTP status.
 
 The API starts with a plain `http` `SOONLANE_URL` only on a loopback address such as `localhost` or `127.0.0.1`, whichever way people sign in. Google accepts a plain `http` redirect only for `localhost`. For any other address, put HTTPS in front of `SOONLANE_LISTEN`. Use a reverse proxy (Caddy, nginx, or Traefik) or a tunnel like Cloudflare Tunnel. The bundled proxy does not trust forwarded headers. Behind your own proxy, every visitor counts as that proxy's address for the sign-in rate limits.
+
+AI agents such as Claude, ChatGPT or Cursor connect to `<SOONLANE_URL>/mcp`, and the bundled proxy sends that path and the OAuth discovery documents under `/.well-known` to the API. Agents that publish a Client ID Metadata Document connect as they are. Others register their own OAuth client, which works only after you set `MCP_DYNAMIC_REGISTRATION=true`.
 
 To update, run `docker compose pull && docker compose up -d`. Data stays in the `postgres-data` volume, and `docker compose down -v` deletes it. A self-hosted instance sends nothing to PostHog. Links to the privacy policy, terms, and changelog still point to soonlane.com.
 

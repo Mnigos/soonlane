@@ -47,6 +47,7 @@ services:
       TODOIST_CLIENT_SECRET:
       LINEAR_CLIENT_ID:
       LINEAR_CLIENT_SECRET:
+      MCP_DYNAMIC_REGISTRATION:
     stop_grace_period: 30s
     healthcheck:
       test: [CMD, wget, -q, -O, /dev/null, http://127.0.0.1:8080/health]
@@ -83,12 +84,13 @@ services:
         target: /etc/caddy/Caddyfile
 
 configs:
-  # The API owns /api and /calendar, the web app every other path. X-Real-IP names the connecting address for the API's
+  # The API owns /api, /calendar, the MCP server at exactly /mcp and the agents' OAuth discovery documents; the web app every
+  # other path, /mcp/allow (where people allow an agent) included. X-Real-IP names the connecting address for the API's
   # rate limits; Caddy trusts no forwarded header, so a client cannot pick the address it is counted under.
   caddyfile:
     content: |
       :8080 {
-        @api path /api/* /calendar/*
+        @api path /api/* /calendar/* /mcp /.well-known/oauth-authorization-server /.well-known/oauth-protected-resource /.well-known/oauth-protected-resource/mcp
         reverse_proxy @api api:8080 {
           header_up X-Real-IP {client_ip}
         }
