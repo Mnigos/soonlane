@@ -113,6 +113,8 @@ export class AppConfig extends Context.Service<
 		readonly todoist?: OAuthClientConfig
 		readonly linear?: OAuthClientConfig
 		readonly stripe?: StripeConfig
+		/** Lets MCP clients without a Client ID Metadata Document register at `/api/auth/oauth2/register` behind `registrationGuard`. */
+		readonly dynamicMcpRegistration: boolean
 	}
 >()('soonlane/AppConfig') {}
 
@@ -299,7 +301,7 @@ const emailConfig = Config.all({
 	})
 )
 
-/** Every setting but `ALLOWED_EMAILS`, `AUTH_COOKIE_DOMAIN`, the PostHog keys, the Apple key, the Google, Todoist, Linear, store review and Stripe pairs, the email group and the minimum app versions is required: a missing or malformed variable stops the start with its name, and so does a server with no way to sign in. */
+/** Every setting but `ALLOWED_EMAILS`, `AUTH_COOKIE_DOMAIN`, `MCP_DYNAMIC_REGISTRATION`, the PostHog keys, the Apple key, the Google, Todoist, Linear, store review and Stripe pairs, the email group and the minimum app versions is required: a missing or malformed variable stops the start with its name, and so does a server with no way to sign in. */
 const appConfig = Config.all({
 	port: Config.Port('PORT'),
 	environment: Config.NonEmptyString('APP_ENV'),
@@ -339,6 +341,9 @@ const appConfig = Config.all({
 	todoist: oauthClientConfig('TODOIST_CLIENT_ID', 'TODOIST_CLIENT_SECRET'),
 	linear: oauthClientConfig('LINEAR_CLIENT_ID', 'LINEAR_CLIENT_SECRET'),
 	stripe: stripeConfig,
+	dynamicMcpRegistration: Config.Boolean('MCP_DYNAMIC_REGISTRATION').pipe(
+		Config.withDefault(false)
+	),
 	desktopMinimumVersion: minimumVersionConfig('DESKTOP_MINIMUM_VERSION'),
 	mobileMinimumVersion: minimumVersionConfig('MOBILE_MINIMUM_VERSION'),
 })

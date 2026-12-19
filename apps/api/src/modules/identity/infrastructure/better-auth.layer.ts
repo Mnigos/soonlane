@@ -88,6 +88,7 @@ export const BetterAuthLive = Layer.effect(
 				clientId: config.linear.clientId,
 				clientSecret: Redacted.value(config.linear.clientSecret),
 			},
+			dynamicMcpRegistration: config.dynamicMcpRegistration,
 			log: (level, ...message) =>
 				Effect.runSyncWith(context)(LOG_BY_LEVEL[level](...message)),
 			captureError: error =>

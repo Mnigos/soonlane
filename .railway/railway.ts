@@ -124,6 +124,7 @@ export default defineRailway(ctx => {
 			TRUSTED_ORIGINS: `https://${hosts.app}`,
 			AUTH_COOKIE_PREFIX: hosts.cookiePrefix,
 			AUTH_COOKIE_DOMAIN: hosts.cookieDomain,
+			MCP_DYNAMIC_REGISTRATION: 'true',
 			// Production holds `${{Postgres.DATABASE_URL}}`, entered by hand.
 			DATABASE_URL: database ? database.env.DATABASE_URL : preserve(),
 			// Secrets, entered by hand per environment.
