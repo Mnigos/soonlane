@@ -114,6 +114,14 @@ export const HOME_CONTENTS = {
 			body: 'Preview and bring over open tasks, projects and labels from the account menu.',
 		},
 		{
+			name: 'Linear',
+			body: 'Connect one or more Linear workspaces, read only, and pin issues to a task by search, a pasted link or typing an identifier like SOON-236.',
+		},
+		{
+			name: 'AI agents',
+			body: 'Let Claude Code, Codex, Claude or ChatGPT read your list, or edit it too, after you allow them. Agents cannot delete anything.',
+		},
+		{
 			name: 'Mac app',
 			body: 'Keep the same list open in its own window on your Mac, for free.',
 		},
@@ -136,7 +144,7 @@ export const HOME_FAQ = {
 		{
 			question: 'Is Soonlane free?',
 			answer:
-				'The task list is free, including Upcoming, Today, labels and the Mac app. Sign in with Google to get your own list. Integrations, starting with the calendar link, will move to the paid Pro plan when it launches.',
+				'The task list is free, including Upcoming, Today, labels and the Mac app. Sign in with Google to get your own list. Integrations, such as the calendar link, Linear and AI agents, will move to the paid Pro plan when it launches.',
 		},
 		{
 			question: 'Is there a Mac app?',
@@ -164,6 +172,20 @@ export const HOME_FAQ = {
 			question: 'Can I import my tasks from Todoist?',
 			answer:
 				'Yes. Choose Import from Todoist in the account menu to bring over your open tasks, projects, and labels, with a preview before anything is saved. Soonlane uses read-only access and never writes to Todoist. Comments, attachments, reminders, filters, and completed tasks stay in Todoist, and sections and deadlines are left out.',
+		},
+		{
+			question: 'Does it work with Linear?',
+			answer:
+				'Yes. Connect one or more Linear workspaces from the user menu, read only, then pin up to 10 issues to a task by search or a pasted link, or type an identifier like SOON-236 in the title. Each pinned issue shows its current status from Linear. Soonlane never writes to Linear and never copies issues as tasks.',
+		},
+		{
+			question: 'Can AI agents use my list?',
+			answer:
+				'Yes. Add https://api.soonlane.com/mcp as a remote MCP server in Claude Code, Codex, Claude or ChatGPT and sign in through your browser. You choose read only, or read and write, and there is no delete tool. To stop one, choose Disconnect under Connected agents in the user menu.',
+			link: {
+				label: 'Read how the MCP server works',
+				href: '/blog/mcp-server-for-tasks',
+			},
 		},
 		{
 			question: 'Can I run my own copy?',
