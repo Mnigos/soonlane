@@ -5,6 +5,10 @@ import {
 	updateLabelInputSchema,
 } from './labels.contract'
 import {
+	linearIssueSearchInputSchema,
+	linearPinInputSchema,
+} from './linear.contract'
+import {
 	createProjectInputSchema,
 	updateProjectInputSchema,
 } from './projects.contract'
@@ -266,5 +270,25 @@ export const updateLabelToolInputSchema = z.object({
 	),
 	color: labelEditFields.color.describe(
 		'A new palette color; null clears the color back to charcoal.'
+	),
+})
+
+export const searchLinearIssuesToolInputSchema = z.object({
+	query: linearIssueSearchInputSchema.shape.query.describe(
+		"Empty for the user's open issues assigned to them; an issue's identifier, such as ENG-123, or its Linear link for that one issue; any other text to search Linear. At most 500 characters."
+	),
+})
+
+export const pinLinearIssueToolInputSchema = z.object({
+	id: taskIdField,
+	issueId: linearPinInputSchema.shape.issueId.describe(
+		'The issue to pin: its identifier, such as ENG-123, or its Linear id, as search_linear_issues gives it in `issueId`.'
+	),
+})
+
+export const unpinLinearIssueToolInputSchema = z.object({
+	id: taskIdField,
+	issueId: linearPinInputSchema.shape.issueId.describe(
+		"The pinned issue's `issueId`, from the task's `linearPins`; an identifier such as ENG-123 matches no pin."
 	),
 })

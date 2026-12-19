@@ -12,6 +12,8 @@ export const READ_TOOL_NAMES = [
 	'list_completed_tasks',
 	'list_projects',
 	'list_labels',
+	'search_linear_issues',
+	'list_linear_issues',
 ] as const
 /** The tools `tasks:write` adds; on a read-only grant a call naming one gets the reconnect answer instead of the SDK's unknown tool. */
 export const WRITE_TOOL_NAMES = [
@@ -27,6 +29,8 @@ export const WRITE_TOOL_NAMES = [
 	'update_project',
 	'create_label',
 	'update_label',
+	'pin_linear_issue',
+	'unpin_linear_issue',
 ] as const
 export type McpToolName =
 	| (typeof READ_TOOL_NAMES)[number]

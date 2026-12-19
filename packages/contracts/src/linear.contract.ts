@@ -86,6 +86,11 @@ export const linearConnectionInputSchema = z.object({
 })
 export type LinearConnectionInput = z.infer<typeof linearConnectionInputSchema>
 
+/** Empty lists the user's open assigned issues; an identifier or an issue's link names one issue; anything else is Linear's search. */
+export const linearIssueSearchInputSchema = z.object({
+	query: z.string().trim().max(500),
+})
+
 export const linearPinInputSchema = z.object({
 	id: taskIdSchema,
 	issueId: z.string().min(1),
@@ -114,7 +119,7 @@ export const linearContract = {
 	/** The picker's list, from every connected workspace: the user's open issues assigned to them for an empty query, the issue an identifier or link names, or Linear's search. */
 	searchIssues: oc
 		.errors(linearReadErrors)
-		.input(z.object({ query: z.string().trim().max(500) }))
+		.input(linearIssueSearchInputSchema)
 		.output(linearIssueSearchSchema),
 	/** The current title and status of a task's pins, in one Linear request per connection that holds some; a task the user lacks has none. */
 	listIssues: oc

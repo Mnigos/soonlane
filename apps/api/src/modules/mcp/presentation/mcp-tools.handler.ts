@@ -1,6 +1,10 @@
 import { McpServer } from '@modelcontextprotocol/server'
 import { MCP_SCOPES } from '@soonlane/auth'
 import type { McpGrant } from '../application/mcp.service'
+import {
+	registerLinearReadTools,
+	registerLinearWriteTools,
+} from './mcp-linear-tools.handler'
 import { registerReadTools } from './mcp-read-tools.handler'
 import {
 	type CreateMcpServerOptions,
@@ -11,7 +15,7 @@ import {
 import { refuseWriteTools, registerWriteTools } from './mcp-write-tools.handler'
 
 const INSTRUCTIONS =
-	"Soonlane is the user's task list. Tools that depend on the day take `today`, the user's local date (YYYY-MM-DD); ask the user or read it from their device, never assume the server's. Ids come from other tools' results. Tools that write change the user's real list and none deletes anything: read a task before you change it. Pass the `dueDate` a task showed to complete_task, which makes a retry safe, and to log_progress, which keeps a repeated log out of a repeating task's next occurrence; log_progress still adds on every call while the task is due then, so read the task again before repeating one you are unsure about."
+	"Soonlane is the user's task list. Tools that depend on the day take `today`, the user's local date (YYYY-MM-DD); ask the user or read it from their device, never assume the server's. Ids come from other tools' results. Tools that write change the user's real list and none deletes anything: read a task before you change it. The Linear tools read the user's connected Linear workspaces and pin issues to tasks; nothing writes to Linear. Pass the `dueDate` a task showed to complete_task, which makes a retry safe, and to log_progress, which keeps a repeated log out of a repeating task's next occurrence; log_progress still adds on every call while the task is due then, so read the task again before repeating one you are unsure about."
 
 /** The tools a grant's scopes register: the read tools with `tasks:read`, and the write tools too with `tasks:write`, which implies it. */
 export function listMcpTools({
@@ -63,9 +67,12 @@ export function createMcpServer(options: CreateMcpServerOptions) {
 	}
 
 	registerReadTools(server, options)
+	registerLinearReadTools(server, options)
 
-	if (scopes.includes(MCP_SCOPES.write)) registerWriteTools(server, options)
-	else refuseWriteTools(server, options.run)
+	if (scopes.includes(MCP_SCOPES.write)) {
+		registerWriteTools(server, options)
+		registerLinearWriteTools(server, options)
+	} else refuseWriteTools(server, options.run)
 
 	return server
 }
