@@ -51,7 +51,7 @@ Rethrows looks for maps only in the event's project, and the web server reports 
 
 ### Rollout
 
-Steps 1 to 3 ran on 2026-12-19 against Rethrows production, with staging on commit `df3da550`; step 4, production, is still to do.
+Steps 1 to 3 ran on 2026-12-19 against Rethrows production, with staging on commit `df3da550`. Step 4, production, ran the same day on commit `43d1ecfd`. Two things stay open: sealing the production tokens, a staged change waiting for **Deploy**, and the first production error with original frames.
 
 Proved locally on 2026-12-09 against Rethrows' `main` (`0f4f573`): both builds uploaded, Rethrows' API saw only `GET` the organization, `GET` and `POST chunk-upload/` and `POST artifactbundle/assemble/`, with no `releases/`, `repos/` or `users/me/` request; the bundles reached `ok`, the web's in both projects; no `.map` was left; a stopped API failed both builds.
 
@@ -70,7 +70,19 @@ Debug IDs at run time, on Bun (Rethrows' open question T6), proved locally on 20
 3. Run **Deploy staging**. Check: both build logs show the upload; Rethrows' access log for those minutes has no `releases/` or `repos/` request; `curl -s -o /dev/null -w '%{http_code}\n' https://app.staging.soonlane.com/assets/<any chunk>.js.map` prints `404`; the web server's `$RUN-w` ([staging first](#staging-first-the-server-halves-and-what-a-payload-keeps)) and cases C and E of the [staging run](#the-five-cases) show TypeScript file names in Rethrows.
 
    On 2026-12-19 both build logs showed the upload, and Rethrows stored three `ok` bundles for release `df3da55` (2, 126 and 96 files). Rethrows' API log for those minutes held 15 requests, all 200: one organization lookup, eight `chunk-upload/` and six `artifactbundle/assemble/`, none to `releases/` or `repos/`. A deployed chunk answered 200 and its `.js.map` 404. The three server events showed TypeScript frames with source context (`staging-error.route.tsx:34`, `calendar-feed.handler.ts:48`, `http-server.layer.ts:121`, `staging-failure.errors.ts:14`).
-4. Production, once this is on `main`: first apply the config, which changes the start commands (`railway config apply --file .railway/railway.ts --environment production`), so no deployment starts with the token; then set the variables as in step 2 with `--environment production`, `SENTRY_PROJECT=soonlane-web,soonlane-api` on `web`, `soonlane-api` on `api` and `SOURCEMAPS_REQUIRED=1` on both, and enter each token as a sealed variable. The variables go in with `--skip-deploys`, so nothing builds yet: once the config, the variables and the sealed tokens are all set, deploy `api` and `web` again. Check: both build logs show the upload; then the next browser, web server and API errors in `soonlane-web` and `soonlane-api` show original frames, and a `.map` URL answers 404.
+4. Production, from `main`: first apply the config, which changes the start commands (`railway config apply --file .railway/railway.ts --environment production`), so no deployment starts with the token; plan it first, as in step 2. Then set the variables as in step 2 with `--environment production`, `SENTRY_PROJECT=soonlane-web,soonlane-api` on `web`, `soonlane-api` on `api` and `SOURCEMAPS_REQUIRED=1` on both, and enter each token as in step 2. Sealing in production is a staged change: it applies only after **Deploy** on the staged changes, so look first at what else the staged batch holds. The variables go in with `--skip-deploys`, so nothing builds yet: once the config, the variables and the tokens are all set, deploy `api` and `web` again (`railway redeploy --service <service> --environment production --from-source --yes`). Check: both build logs show the upload; then the next browser, web server and API errors in `soonlane-web` and `soonlane-api` show original frames, and a `.map` URL answers 404.
+
+   Merging the pull request and applying the config each start a deployment of `main` before the variables are set. On 2026-12-19 that made two deployments per service within a minute; they built without a token and without maps, as designed, and the deploy with the upload came after.
+
+   On 2026-12-19, commit `43d1ecfd`:
+
+   - The plan showed 0 to add, 3 to change and 0 to destroy: the API's watch patterns (adding `/tooling/vite-config/**`), the API's pre-deploy and start commands, and the web's start command, each now with `env -u SENTRY_AUTH_TOKEN`. After the apply the plan was clean.
+   - Two tokens were minted in Rethrows: `4c35cb7a-5a17-4063-a7fc-2eab48fef260`, restricted to `soonlane-api`, for `api`, and `0c801a22-9a11-456a-9d19-f5ac7233aeb8`, without a project restriction, for `web`, which uploads to both projects. A revoke names them by these ids, which are not secret.
+   - The variables went in with `--skip-deploys`, `SENTRY_URL=https://api.rethrows.com`, and each token through `railway variable set SENTRY_AUTH_TOKEN --stdin … --skip-deploys`.
+   - Both tokens were sealed as a staged change. That batch also held an unrelated earlier change to the API's `POSTHOG_PERSONAL_API_KEY`, so it waits for Igor's **Deploy**; until then the tokens are set but not sealed. On staging, sealing was deployed at once.
+   - Both services were redeployed from source and went live in under two minutes. The API's build log showed sentry-cli's upload report (`~/main.js` with its map), and the web's showed "Successfully uploaded source maps to Sentry" twice, for the browser and the server.
+   - Rethrows holds `ok` bundles for `soonlane-api` (3) and `soonlane-web` (2). A deployed chunk answered 200 and its `.map` 404. Neither service's deploy log holds a token string.
+   - Still open: no production error had happened yet, so the first one showing original frames is still to be seen.
 
 ## Staging-only failures
 
@@ -210,3 +222,5 @@ Two points, both settled on 2026-12-19:
 ## Production
 
 Set `SENTRY_DSN` (`soonlane-api`) on `api` and `web` and `VITE_SENTRY_DSN` (`soonlane-web`) on `web` the same way, then deploy. Check: `/health` shows the commit, and the next production error appears in `soonlane-api` or `soonlane-web`.
+
+Live since 2026-12-19 on commit `43d1ecfd`, deployed with the source map upload ([Rollout](#rollout) step 4). `https://api.soonlane.com/health` and `https://app.soonlane.com/health` showed `43d1ecfd`, the deployed browser bundle carries `soonlane-web`'s DSN, and Rethrows' ingest log accepted envelopes for `soonlane-api` (HTTP 200) minutes after the deploy. Still open: no production error had happened yet, so the first one in `soonlane-api` or `soonlane-web` is still to be seen.
