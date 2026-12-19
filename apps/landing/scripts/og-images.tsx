@@ -51,7 +51,7 @@ await Promise.all(
 						alt=""
 						height={LOGO_SIZE}
 						src={logoUrl}
-						style={{ marginLeft: -LOGO_RING_INSET }}
+						style={{ marginLeft: -LOGO_RING_INSET, borderRadius: 12 }}
 						width={LOGO_SIZE}
 					/>
 

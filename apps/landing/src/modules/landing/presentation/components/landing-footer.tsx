@@ -21,7 +21,13 @@ export function LandingFooter() {
 				<div className="flex flex-col gap-10 sm:flex-row sm:justify-between">
 					<div className="flex flex-col gap-1.5">
 						<p className="flex items-center gap-2 font-bold">
-							<img alt="" height={20} src="/favicon.svg" width={20} />
+							<img
+								alt=""
+								className="rounded-[4px]"
+								height={20}
+								src="/favicon.svg"
+								width={20}
+							/>
 							{SITE_NAME}
 						</p>
 

@@ -11,7 +11,13 @@ export function LandingHeader() {
 	return (
 		<header className="mx-auto flex h-16 w-full max-w-[1120px] items-center justify-between gap-4 px-4 sm:px-6">
 			<Link className="flex items-center gap-2 rounded-md font-bold" to="/">
-				<img alt="" height={24} src="/favicon.svg" width={24} />
+				<img
+					alt=""
+					className="rounded-[5px]"
+					height={24}
+					src="/favicon.svg"
+					width={24}
+				/>
 				{SITE_NAME}
 			</Link>
 

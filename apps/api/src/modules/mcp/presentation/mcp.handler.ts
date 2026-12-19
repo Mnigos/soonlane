@@ -234,7 +234,7 @@ export function createMcpRequestHandler(
 ) {
 	const auth = Context.get(services, Auth)
 	const mcpService = Context.get(services, McpService)
-	const { commit } = Context.get(services, AppConfig)
+	const { commit, landingUrl } = Context.get(services, AppConfig)
 	const runPromiseExit = Effect.runPromiseExitWith(services)
 
 	async function serveMcpRequest(
@@ -289,7 +289,13 @@ export function createMcpRequestHandler(
 		}
 
 		return await createMcpHandler(
-			() => createMcpServer({ grant: admitted.value, version: commit, run }),
+			() =>
+				createMcpServer({
+					grant: admitted.value,
+					version: commit,
+					landingUrl,
+					run,
+				}),
 			// No change events to listen for: the tools are fixed per request.
 			{ legacy: 'stateless', maxSubscriptions: 0 }
 		).fetch(request)
