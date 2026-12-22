@@ -1,8 +1,8 @@
 ---
 title: Your to do list in Google Calendar and Apple Calendar
 description: Subscribe to one private link and your open Soonlane tasks show up on their days in Google Calendar or Apple Calendar, next to your events.
-date: '2026-11-12'
-draft: true
+date: '2026-12-22'
+draft: false
 ---
 
 I look at my calendar many times a day. I open my task list less often than I should. So I wanted the tasks to come to the calendar, on the same days as my meetings, without copying anything by hand.
@@ -13,7 +13,7 @@ Soonlane is an [open source Todoist alternative](/) built around days, and it ca
 
 Calendar apps can subscribe to a calendar at a web address. They fetch that address in the background and show whatever events it holds. Soonlane gives each account one such address. It looks like `https://api.soonlane.com/calendar/` followed by a long random code and `.ics`.
 
-The code in the link is the only key. A calendar app cannot sign in with Google, so Soonlane does not ask it to. Anyone who has the link can see your open tasks, so treat it like a password. Soonlane stores only a hash of the code, which is why it can show you the link once and never again.
+The code in the link is the only key. A calendar app cannot sign in to your Soonlane account, so Soonlane does not ask it to. Anyone who has the link can see your open tasks, so treat it like a password. Soonlane stores only a hash of the code, which is why it can show you the link once and never again.
 
 ## Create your calendar link
 
@@ -66,7 +66,7 @@ To remove it later, tap the Calendars button, tap the Info button next to the ca
 Each open task with a due date becomes one event on its due date.
 
 - A task without a due time is an all-day event on that day.
-- A task with a due time is a 30-minute event that starts at that time. It also carries an alert at the start, which Apple Calendar keeps only if you turned off Remove for alerts.
+- A task with a due time starts at that time and lasts its duration, or 30 minutes without one. It also carries an alert at the start, which Apple Calendar keeps only if you turned off Remove for alerts.
 - The event's title is the task's name. The notes hold the task's description and its labels.
 - Each event links back to Upcoming in Soonlane.
 
