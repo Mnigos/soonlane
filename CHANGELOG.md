@@ -2,6 +2,147 @@
 
 Each release opens with a summary written for users, then the list of changes git-cliff builds from conventional commits. Both are added in the release pull request.
 
+## [0.4.0](https://github.com/Mnigos/soonlane/releases/tag/v0.4.0) - 2026-12-22
+
+Soonlane 0.4.0 adds an OAuth MCP server so AI agents can read and update your tasks without deleting anything, lets you pin Linear issues from one or more workspaces to tasks, and adds task details, right-click menus, today's completed count and planned duration totals in day headings.
+
+### AI agents (MCP)
+
+- Connect AI apps such as Claude Code, Codex, Claude and ChatGPT to Soonlane through an OAuth MCP server, with dynamic client registration for clients that register themselves and a Connected agents dialog in the user menu to see and disconnect them.
+- Pick read-only or edit access when allowing an agent. Connected agents can list, search, add, edit, reschedule and complete tasks, log goal progress, create and edit projects and labels, and search or pin Linear issues, with no delete tools.
+
+### Linear
+
+- Connect one or more Linear workspaces, read only, from the user menu, and disconnect or reconnect each workspace on its own.
+- Pin up to 10 Linear issues to a task from its edit card or by typing an issue identifier (such as SOON-236 or [SOON-236]) in the title or description, with live status read from Linear and workspace names shown when several workspaces are connected.
+
+### Tasks
+
+- Click a task row to open its details, read its full description with clickable links and edit the title and description in place, or right-click a row to open its menu.
+- Expand today's completed tasks behind a count in today's heading, see the total planned duration of open timed tasks in each day heading, and add a task directly under the Inbox in Today and Upcoming.
+- Logging goal progress twice on the same occurrence of a repeating task no longer adds the second log to the next occurrence.
+
+### Mac app
+
+- Delete your account from the user menu inside the Mac app, with the re-sign-in prompt suggesting the account you are deleting.
+- Connecting Linear or Todoist from the Mac app links only to the account signed in to the Mac app, and Quick Add finishes pinning typed Linear issues before closing.
+
+### iPhone and Android app
+
+- In testing on iPhone and Android: sign in with Apple on iPhone, view undated tasks in the Inbox, Today and Upcoming, see a task's pinned Linear issues and open them in Linear, and open the privacy policy, terms and support page from Settings.
+- Stalled connections time out cleanly instead of loading forever, outdated builds prompt you to update and open the App Store on iPhone, and Google sign-in explains when an account uses email codes.
+
+### Self-hosting
+
+- Sign in to a self-hosted instance with email codes (over SMTP or Resend), Google, or both.
+- Connect AI agents to a self-hosted instance at your server address followed by /mcp, with Caddy routing the MCP and OAuth discovery paths to the API and an optional MCP_DYNAMIC_REGISTRATION setting in .env.
+
+### Account and website
+
+- Follow new blog posts and releases in a feed reader over RSS, read a new support page with contact details and account-deletion steps, and see Linear pins and AI agents on the homepage alongside full-bleed square favicons and MCP server icons.
+- Read updated privacy details covering error reports sent to Rethrows, plus new blog posts on MCP, Linear, self-hosting, Todoist plans and comparisons, and sharing one React UI between TanStack Start and Electrobun.
+
+### Features › desktop
+
+- Delete your account from the user menu in the Mac app ([ae1796b](https://github.com/Mnigos/soonlane/commit/ae1796ba9695486de54a5bd9bf9494420f1c395e))
+
+### Features › identity
+
+- Connect your Linear account from the user menu ([26b560c](https://github.com/Mnigos/soonlane/commit/26b560c2d349639f45f55d8e02e49527e65d280c))
+- Connect more than one Linear workspace from the user menu ([7a0ce0f](https://github.com/Mnigos/soonlane/commit/7a0ce0f74c7302dc898115af2aefe3a838f9a06a))
+- Sign in to a self-hosted copy with an email code, Google or both ([f4f4581](https://github.com/Mnigos/soonlane/commit/f4f4581cd147d95a0f76c6c16b9176151979ba7d))
+- Sign in with Apple on the iPhone ([0ef022b](https://github.com/Mnigos/soonlane/commit/0ef022b58121bcc4f5b8c123d2f25e07273ac6e0))
+
+### Features › mcp
+
+- See which agents can reach your tasks and disconnect them ([f76b848](https://github.com/Mnigos/soonlane/commit/f76b848cf21d3ba9a700f44ad458b5d7fbaea97b))
+- Ask before an agent gets access to your tasks ([78f673e](https://github.com/Mnigos/soonlane/commit/78f673ec7922f55e3f3bfac7d4a46ffd12eeafdb))
+- Check the agent's connection on every MCP request ([eb49d67](https://github.com/Mnigos/soonlane/commit/eb49d671e21f1f2ad796a5fd57223fa189a23689))
+- Serve the MCP endpoint with tools that read tasks ([bee964f](https://github.com/Mnigos/soonlane/commit/bee964fbb6fcdeda0de60ab52fe00860d90f2609))
+- Show the server address to connect an AI app with ([55d99e6](https://github.com/Mnigos/soonlane/commit/55d99e694f41173d9d4d807386d67ec906d36100))
+- Let agents add, edit and complete tasks ([e5e3957](https://github.com/Mnigos/soonlane/commit/e5e395753ef08e2852e956173ec3b3abec916d6f))
+- Let MCP clients without a metadata document connect through dynamic registration ([#277](https://github.com/Mnigos/soonlane/pull/277)) ([a8470d7](https://github.com/Mnigos/soonlane/commit/a8470d7d85da43c01bff2d687f037050e7020665))
+- Let connected agents create and edit projects and labels ([fdf44c4](https://github.com/Mnigos/soonlane/commit/fdf44c46189a6f01b192159d801a18d891e701e7))
+- Let AI agents connect to self-hosted instances ([382053c](https://github.com/Mnigos/soonlane/commit/382053c2b5429042abf777aeae2f13d7bc606813))
+- Let connected agents search Linear issues and pin them to tasks ([1736ac0](https://github.com/Mnigos/soonlane/commit/1736ac09896aaf94d158218064a27b5e165bd4c4))
+
+### Features › mobile
+
+- Ask users to update when the API no longer supports their version ([2e75950](https://github.com/Mnigos/soonlane/commit/2e7595000bec7e8e0fccc7396396d7c924c25c7c))
+- Say on the iPhone why Google refused a sign-in for an email-code account ([d1e0b81](https://github.com/Mnigos/soonlane/commit/d1e0b81f5035623dbdd5699a6d9d3852fab9a58a))
+- List a task's pinned Linear issues and open them in Linear ([c44bd3c](https://github.com/Mnigos/soonlane/commit/c44bd3cc8d152a23fd8e6ae7ec152e5d54b4b3f3))
+- List tasks without a date in the Inbox, Today and Upcoming ([b6493b2](https://github.com/Mnigos/soonlane/commit/b6493b2539344de8d91b15550daaa60d12520840))
+- Link to the privacy policy, terms and support from Settings ([44ba381](https://github.com/Mnigos/soonlane/commit/44ba381833e693835704614552ff6026d3031fc1))
+
+### Features › site
+
+- Add a support page with contact details and how to delete your account ([4421d5e](https://github.com/Mnigos/soonlane/commit/4421d5e27676259290662cfb025ffa6142d588cd))
+- Follow the blog and new releases in a feed reader ([4ccce81](https://github.com/Mnigos/soonlane/commit/4ccce81c9c10dde0b18cfb0783c6ef4b9c632703))
+- Show Linear pins and AI agents on the home page ([47d1ed0](https://github.com/Mnigos/soonlane/commit/47d1ed07806614addea6561ffbd78008d61162f0))
+
+### Features › tasks
+
+- Open a task's menu with a right-click on its row ([7860007](https://github.com/Mnigos/soonlane/commit/7860007657f992af1c2b7d2121eaccad9f77575e))
+- Open a task from its row to read its whole description, with links you can click ([7a9e1bf](https://github.com/Mnigos/soonlane/commit/7a9e1bf4c54492751b9615985f3a489bd5230371))
+- Edit a task's title and description in place from its details ([ce731ae](https://github.com/Mnigos/soonlane/commit/ce731aefe3c06796bde63ce4a163d7181896d323))
+- Show today's completed tasks behind a count in today's heading ([0606f1a](https://github.com/Mnigos/soonlane/commit/0606f1a5efad8bca6e54dfedfa73396155773f84))
+- Pin Linear issues to a task from its edit card ([e022a1b](https://github.com/Mnigos/soonlane/commit/e022a1b8562c22315182502ef7d90bdc1b096fe1))
+- Pin a Linear issue by typing its identifier in a task ([9626de5](https://github.com/Mnigos/soonlane/commit/9626de52274c3586b84fce6b467835225bfbd03e))
+- Add a task under the Inbox in Today and Upcoming ([54a56b2](https://github.com/Mnigos/soonlane/commit/54a56b20e60d1827243214e69f0acc25deb71f59))
+- Show planned duration total in day headings ([767269d](https://github.com/Mnigos/soonlane/commit/767269d58c4355e91a79dd25424f4d001e3f692d))
+
+### Bug fixes › blog
+
+- Say the Mac app downloads for Macs with Apple silicon instead of building it from source ([2b75e4d](https://github.com/Mnigos/soonlane/commit/2b75e4d880eee7ce9e54bc94f4f19581fb1a95d9))
+- Say a self-hosted Soonlane signs in with email codes, Google or both ([ec10436](https://github.com/Mnigos/soonlane/commit/ec1043691a027a8ffeb1373e10e299bbe838de1f))
+
+### Bug fixes › desktop
+
+- Connect Linear and Todoist only to the account the Mac app uses ([6fa3bcd](https://github.com/Mnigos/soonlane/commit/6fa3bcd7fa12f6a8b5983c1212c388f648f347af))
+- Suggest the account you are deleting when the Mac app asks you to sign in again ([b14c435](https://github.com/Mnigos/soonlane/commit/b14c435e839dc83567ae19340e0d122d8217f399))
+
+### Bug fixes › identity
+
+- Keep the Linear submenu on screen on a phone ([638c66c](https://github.com/Mnigos/soonlane/commit/638c66c01a7f3a1fe914d20494a2b237cb3dc295))
+- Say "Linear connected" after reconnecting a workspace already there ([65bb417](https://github.com/Mnigos/soonlane/commit/65bb417e9b26fe81938989969cb9dfde91d515a9))
+- Reconnect a Linear workspace only when it lapsed ([93b37c2](https://github.com/Mnigos/soonlane/commit/93b37c2884f7e669072cf24aed1c6907200469f8))
+- Keep the Linear item's workspace count on one line ([ee5a29b](https://github.com/Mnigos/soonlane/commit/ee5a29b2fae14b7f85c2950f6da6038117fcda09))
+
+### Bug fixes › mcp
+
+- Keep an agent's request after a failed sign-in, and explain refused requests ([5febeb6](https://github.com/Mnigos/soonlane/commit/5febeb6499d8c9cf8fb2aaaaad78da83f411b713))
+- Return a failed agent sign-in to the login page with only the signed request ([91786d5](https://github.com/Mnigos/soonlane/commit/91786d56eb73b179f1eaf4f5966baa796837e8df))
+
+### Bug fixes › mobile
+
+- Stop a stalled connection from leaving the phone app loading forever ([99b092a](https://github.com/Mnigos/soonlane/commit/99b092a8bd4372e7e129d241dcd29759f6fb6acd))
+- Keep the look of the search field and the project and label rows on Browse ([9c92b10](https://github.com/Mnigos/soonlane/commit/9c92b10322fda1dd1f18c178e7b8932e7cf345aa))
+- Open the App Store from the update screen ([75efe0c](https://github.com/Mnigos/soonlane/commit/75efe0c65aae466d7100c229a7041cc69a6e6ecc))
+
+### Bug fixes › site
+
+- Serve full-bleed square favicons and MCP server icons ([e241547](https://github.com/Mnigos/soonlane/commit/e241547a0150d28fbaccb6583d9da6cc44090e6e))
+- Say in the privacy policy what error reports Rethrows receives and keeps ([215fc0d](https://github.com/Mnigos/soonlane/commit/215fc0df512a75d855777f62271a1cf922bb6e82))
+
+### Bug fixes › tasks
+
+- Keep the date and priority choices in a task's menu square on hover ([0d6d78d](https://github.com/Mnigos/soonlane/commit/0d6d78d9787f7f17a0ad5b139efd7f773e36b146))
+- Keep a description's line breaks when you edit the task ([23bdb80](https://github.com/Mnigos/soonlane/commit/23bdb803105ff1e43085557f56b554b68f6b2437))
+- Keep a task's edit card in view, focus its title and keep a link's closing parenthesis ([9d37706](https://github.com/Mnigos/soonlane/commit/9d3770699a030578cc4f0f68cd85b097f558e3e0))
+- Keep a refreshed description and the complete button's name while editing a task's text ([403f648](https://github.com/Mnigos/soonlane/commit/403f648d8ec774e26b960b85071a3917142bc4c7))
+- Explain a pinned issue's grey status when Linear cannot be read ([d5732f0](https://github.com/Mnigos/soonlane/commit/d5732f01b8764f754ecff937c0b9de472e3c886c))
+- Show pin changes at once in edit dialogs opened from search or a parent ([a2b6209](https://github.com/Mnigos/soonlane/commit/a2b62093bd26aaeeb5b83c66b4d3977b507e216d))
+- Say when unpinning a Linear issue fails ([9b550c0](https://github.com/Mnigos/soonlane/commit/9b550c019197979cadabb15cda9ee56c22023598))
+- Keep pinning typed Linear issues past an unknown identifier ([0835b47](https://github.com/Mnigos/soonlane/commit/0835b477e6243eb7c340aad1c6a9d57c4f14d16f))
+- Keep the description's issue tint aligned beside a scrollbar ([f36900f](https://github.com/Mnigos/soonlane/commit/f36900f9f8bc0785a92eea7a010a01858d8e442e))
+- Let Quick Add finish pinning typed Linear issues before it closes ([efc7707](https://github.com/Mnigos/soonlane/commit/efc7707d606c2da45076cdb6bfe89d736f9a57c3))
+- Read a Linear issue identifier inside brackets or quotes ([3262f4e](https://github.com/Mnigos/soonlane/commit/3262f4e5b64062cdb9763dc4c9fdd927df704c18))
+- Never let a pending Quick Add close hide a later session ([c07e0a2](https://github.com/Mnigos/soonlane/commit/c07e0a28b84604b77c45ee8334ed4836a9303174))
+- Keep the other Linear workspaces working when one cannot be read ([18a4903](https://github.com/Mnigos/soonlane/commit/18a490395de512cc0cf66162d448d4eed4ddf592))
+- Read a Linear outage as failed and show each pin's workspace ([9747fba](https://github.com/Mnigos/soonlane/commit/9747fbaf5315363b88594b45e09f31be6725faf5))
+- Offer Reconnect on every pin while all Linear workspaces lapsed ([d437adc](https://github.com/Mnigos/soonlane/commit/d437adcf8445e38ce8ea068a5834bd0aa3b8553b))
+- Stop a repeated progress log from filling the next occurrence of a repeating task ([f283695](https://github.com/Mnigos/soonlane/commit/f283695a52bac42ed80ec2ad66df0157c7269dde))
+
 ## [0.3.0](https://github.com/Mnigos/soonlane/releases/tag/v0.3.0) - 2026-11-18
 
 Soonlane 0.3.0 lets you sign in with a code sent to your email, gives the apps and website a teal accent of their own, and puts the Mac app download on the homepage. You can also run your own copy of Soonlane with one Docker Compose command.
