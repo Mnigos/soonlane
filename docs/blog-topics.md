@@ -16,8 +16,8 @@ Two drafts go out each Tuesday, comparisons first, in the order of the schedule 
 | `soonlane-vs-vikunja`                         | vikunja alternative                 | weigh Vikunja against a hosted, day-based list           | published   |
 | `soonlane-vs-super-productivity`              | super productivity alternative      | weigh Super Productivity against a simpler synced list         | published   |
 | `plan-your-week-with-an-upcoming-view`        | plan your week to do list           | plan a week in a day-by-day list                               | published   |
-| `tasks-in-apple-calendar-and-google-calendar` | to do list in google calendar       | see tasks next to events in their calendar app                 | 2026-12-22  |
-| `labels-and-projects`                         | to do list with projects and labels | organise a personal list with projects and labels              | 2026-12-22  |
+| `tasks-in-apple-calendar-and-google-calendar` | to do list in google calendar       | see tasks next to events in their calendar app                 | published   |
+| `labels-and-projects`                         | to do list with projects and labels | organise a personal list with projects and labels              | published   |
 | `track-progress-on-a-task`                    | to do list with progress tracking   | count progress toward an amount, like 50 push-ups              | 2026-12-29  |
 | `what-to-do-with-overdue-tasks`               | overdue tasks                       | clear a pile of overdue tasks without guilt                    | published   |
 | `repeating-tasks`                             | recurring tasks to do list          | set up tasks that repeat on a schedule                         | published   |

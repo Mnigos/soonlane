@@ -2,6 +2,7 @@
 title: Why Soonlane
 description: Why I built another Todoist-style task list, why it opens on Upcoming, and why the task list is free and open source.
 date: '2026-11-10'
+updated: '2026-12-22'
 draft: false
 ---
 
@@ -11,7 +12,7 @@ So I built the part I used. It is called Soonlane, and today anyone can use it.
 
 ## What it is
 
-Soonlane is a task list organised by days. You sign in with your Google account and get your own private list. Nobody else sees your tasks, and there is nothing to share or invite people to.
+Soonlane is a task list organised by days. You sign in with Google, Apple or a six-digit code sent to your email, and get your own private list. Nobody else sees your tasks, and there is nothing to share or invite people to.
 
 The task list is free, and integrations will use a paid Pro plan. The code is open source under AGPL-3.0, and you can read all of it [on GitHub](https://github.com/Mnigos/soonlane).
 
@@ -58,7 +59,7 @@ Most tasks sit on the day you plan to do them, without a project. When you want 
 
 ## Mac and phones
 
-There is also a Mac app. It opens the same web app in its own window, so your list is the same in both places. Once you give it Accessibility access in macOS, ⌥Space opens a small Quick Add window from any app. Add the task and the window closes. The Dock icon shows how many tasks are overdue or due today.
+There is also a Mac app. It bundles the same React screens as the web app and runs them locally with Electrobun, so your list looks and works the same in both places. If you are curious, I wrote about [how the web and Mac apps share one UI](/blog/sharing-one-react-ui-between-tanstack-start-and-electrobun). From any app, ⌥Space opens a small Quick Add window, with no Accessibility access needed. Add the task and the window closes. The Dock icon shows how many tasks are overdue or due today.
 
 You can [download the Mac app](https://github.com/Mnigos/soonlane/releases/latest/download/macos-arm64-Soonlane.dmg) for Macs with Apple silicon (M1 or later). The app is signed, notarized by Apple, and updates itself in the background.
 
@@ -82,4 +83,4 @@ If you delete your account, your tasks go with it. The [privacy policy](/privacy
 
 ## Try Soonlane
 
-If you want to try it, sign in with Google and add the first thing you need to do tomorrow. If something is broken or missing, open an issue on GitHub.
+If you want to try it, sign in with Google, Apple or an email code and add the first thing you need to do tomorrow. If something is broken or missing, open an issue on GitHub.
