@@ -61,9 +61,9 @@ On each task row, the labels show under the name in their colors, next to the du
 
 ## Views, counts and undated tasks
 
-Next to each label in the sidebar is a number counting its open tasks, so you can see at a glance that errands has 4 waiting and money has 1. A label with no open tasks shows no number.
+Next to each label in the sidebar is a number counting its open tasks, so you can see at a glance that errands has 4 waiting and money has 1. A label with no open tasks shows no number. Subtasks without a due date are left out of these counts and of the label and project views below; they stay under their parent task until you give them a date.
 
-Click a label and its view opens at `/labels/<name>`. Open tasks without a due date appear first in a "No date" section, followed by dated tasks grouped by day, starting with Overdue and skipping empty days. Project views follow the same order, listing open tasks without a date first and then grouping the rest by day.
+Click a label and its view opens at `/labels/<name>`. Open tasks without a due date (other than undated subtasks) appear first in a "No date" section, followed by dated tasks grouped by day, starting with Overdue and skipping empty days. Project views follow the same order, listing open tasks without a date first and then grouping the rest by day.
 
 Tasks that have neither a due date nor a project go to the Inbox, which shows above Overdue in Upcoming and Today. If you want to reschedule late work, the Overdue section has a Reschedule button that moves all its tasks to one day.
 
