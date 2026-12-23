@@ -27,6 +27,16 @@ export type UpcomingNavigation = 'next' | 'previous' | 'today' | 'strip'
 
 export type RangeLoadTrigger = 'scroll' | 'navigation'
 
+/** Reschedule over the Overdue section, or a date chosen in one task's "…" menu. */
+export type RescheduleSource = 'overdue_bulk' | 'menu'
+
+/** Ticked in the Linear picker, or an identifier typed into the task's text. */
+export type LinearPinSource = 'picker' | 'typed'
+
+export type LandingCtaTarget = 'sign_in' | 'mac_download' | 'github'
+
+export type LandingCtaLocation = 'header' | 'hero' | 'closing' | 'blog'
+
 export interface TaskEventProperties {
 	taskId: string
 	priority: TaskPriority
@@ -43,6 +53,11 @@ export interface ClientEvents {
 		hasDescription: boolean
 		hasTime: boolean
 		hasDuration: boolean
+		hasProject: boolean
+		hasLabels: boolean
+		hasRepeat: boolean
+		hasGoal: boolean
+		isSubtask: boolean
 		isOverdue: boolean
 	}
 	task_completed: TaskEventProperties & {
@@ -75,6 +90,25 @@ export interface ClientEvents {
 	calendar_subscription_created: { replaced: boolean }
 	calendar_subscription_revoked: Record<string, never>
 	tasks_searched: { resultCount: number }
+	tasks_rescheduled: { count: number; source: RescheduleSource }
+	goal_progress_logged: { completed: boolean }
+	project_created: Record<string, never>
+	label_created: { hasColor: boolean }
+	linear_connected: { workspaceCount: number }
+	linear_disconnected: { workspaceCount: number }
+	linear_issue_pinned: { source: LinearPinSource }
+	linear_issue_unpinned: Record<string, never>
+	mcp_address_copied: Record<string, never>
+	mcp_agent_connected: { access: 'read' | 'write' }
+	mcp_agent_disconnected: {
+		wasUsed: boolean
+		/** Absent for a connection without a stored start. */
+		daysConnected?: number
+	}
+	landing_cta_clicked: {
+		target: LandingCtaTarget
+		location: LandingCtaLocation
+	}
 }
 
 export interface SuperProperties {
@@ -97,6 +131,11 @@ type ListedClientWireKey =
 	| 'has_description'
 	| 'has_time'
 	| 'has_duration'
+	| 'has_project'
+	| 'has_labels'
+	| 'has_repeat'
+	| 'has_goal'
+	| 'is_subtask'
 	| 'is_overdue'
 	| 'was_overdue'
 	| 'completed_via'
@@ -111,6 +150,15 @@ type ListedClientWireKey =
 	| 'analytics'
 	| 'replaced'
 	| 'result_count'
+	| 'count'
+	| 'completed'
+	| 'has_color'
+	| 'workspace_count'
+	| 'access'
+	| 'was_used'
+	| 'days_connected'
+	| 'target'
+	| 'location'
 	| 'app_version'
 	| 'commit'
 	| 'environment'

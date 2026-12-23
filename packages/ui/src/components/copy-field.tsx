@@ -9,6 +9,8 @@ interface CopyFieldProps {
 	value: string
 	/** Shown when the browser refuses the clipboard, telling the user to select the value instead. */
 	blockedNote: string
+	/** Runs once the Copy button has put the value on the clipboard. */
+	onCopied?: () => void
 }
 
 /** A labeled read-only value with a Copy button; focusing the field selects it, for when copying is blocked. */
@@ -16,6 +18,7 @@ export function CopyField({
 	label,
 	value,
 	blockedNote,
+	onCopied,
 }: Readonly<CopyFieldProps>) {
 	const fieldId = useId()
 	const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>(
@@ -25,11 +28,14 @@ export function CopyField({
 	async function copyValue() {
 		try {
 			await navigator.clipboard.writeText(value)
-			setCopyState('copied')
-			setTimeout(() => setCopyState('idle'), COPIED_FEEDBACK_MS)
 		} catch {
 			setCopyState('failed')
+			return
 		}
+
+		setCopyState('copied')
+		setTimeout(() => setCopyState('idle'), COPIED_FEEDBACK_MS)
+		onCopied?.()
 	}
 
 	return (

@@ -171,12 +171,19 @@ export const TodoistServiceLive = Layer.effect(
 		) {
 			const linked = yield* findLive(ownerId)
 
-			return yield* plan(ownerId, linked).pipe(
-				Effect.map(planned => planned.preview),
+			const { preview: found } = yield* plan(ownerId, linked).pipe(
 				Effect.tapCause(cause =>
 					Cause.hasInterruptsOnly(cause) ? Effect.void : disconnect(linked)
 				)
 			)
+
+			yield* analytics.capture(ownerId, 'todoist_previewed', {
+				tasks: found.tasks,
+				projects: found.newProjects + found.existingProjects,
+				labels: found.newLabels + found.existingLabels,
+			})
+
+			return found
 		})
 
 		const importTasks = Effect.fn('TodoistService.import')(function* (

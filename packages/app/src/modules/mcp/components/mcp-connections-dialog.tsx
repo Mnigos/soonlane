@@ -17,6 +17,7 @@ const EMPTY_STATE =
 const SERVER_ADDRESS = 'Server address'
 const COPY_BLOCKED =
 	"Couldn't copy automatically. Select the address and copy it."
+const MS_PER_DAY = 24 * 60 * 60 * 1000
 const shortDate = new Intl.DateTimeFormat(DATE_LOCALE, {
 	day: 'numeric',
 	month: 'short',
@@ -30,6 +31,22 @@ function describeDates({ connectedAt, lastUsedAt }: Readonly<McpConnection>) {
 	return `Connected ${shortDate.format(connectedAt)} · Last used ${shortDate.format(lastUsedAt)}`
 }
 
+/** What analytics may know about an ended connection: never the agent's name, host or id. */
+function getDisconnectedProperties({
+	connectedAt,
+	lastUsedAt,
+}: Readonly<McpConnection>) {
+	return {
+		wasUsed: lastUsedAt !== undefined,
+		daysConnected:
+			connectedAt &&
+			Math.max(
+				0,
+				Math.floor((Date.now() - connectedAt.getTime()) / MS_PER_DAY)
+			),
+	}
+}
+
 interface McpConnectionsDialogProps {
 	onClose: () => void
 }
@@ -38,7 +55,7 @@ interface McpConnectionsDialogProps {
 export function McpConnectionsDialog({
 	onClose,
 }: Readonly<McpConnectionsDialogProps>) {
-	const { showToast } = getHostPorts()
+	const { capture, showToast } = getHostPorts()
 	const queryClient = useQueryClient()
 	const [confirming, setConfirming] = useState<McpConnection>()
 	const connectionsQuery = useQuery(
@@ -47,7 +64,14 @@ export function McpConnectionsDialog({
 	const disconnect = useMutation(
 		orpcQuery.mcp.disconnect.mutationOptions({
 			networkMode: 'always',
-			onSuccess: finishDisconnect,
+			onSuccess: async () => {
+				if (confirming)
+					capture(
+						'mcp_agent_disconnected',
+						getDisconnectedProperties(confirming)
+					)
+				await finishDisconnect()
+			},
 			// The connection is already gone, as when a committed Disconnect's answer was lost: done, not a failure to retry.
 			onError: async error => {
 				if (isDefinedError(error) && error.code === 'NOT_FOUND')
@@ -99,6 +123,7 @@ export function McpConnectionsDialog({
 					<CopyField
 						blockedNote={COPY_BLOCKED}
 						label={SERVER_ADDRESS}
+						onCopied={() => capture('mcp_address_copied', {})}
 						value={serverUrl}
 					/>
 				</div>

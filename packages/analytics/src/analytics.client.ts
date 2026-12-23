@@ -183,6 +183,20 @@ export function capture<TEvent extends keyof ClientEvents>(
 	})
 }
 
+/**
+ * `capture` for code that runs before the page has rendered, such as a loader on a full page load: PostHog starts at the
+ * first render, so `capture` would drop the event. Sends it once, after the next render, if the visitor has answered by then.
+ */
+export function captureOnRender<TEvent extends keyof ClientEvents>(
+	event: TEvent,
+	properties: ClientEvents[TEvent]
+) {
+	const unsubscribe = tracking?.router.subscribe('onRendered', () => {
+		unsubscribe?.()
+		capture(event, properties)
+	})
+}
+
 export function captureException(error: unknown) {
 	void withPostHog(posthog => {
 		posthog.captureException(error)
