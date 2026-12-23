@@ -10,6 +10,7 @@ export interface ServerEvents {
 	user_signed_up: { $set_once: { createdAt: string; signupDate: string } }
 	user_signed_in: { method: SignInMethod }
 	first_task_created: { taskId: string }
+	todoist_previewed: { tasks: number; projects: number; labels: number }
 	todoist_imported: {
 		tasks: number
 		changedTasks: number
@@ -25,6 +26,8 @@ type ListedServerWireKey =
 	| 'method'
 	| 'task_id'
 	| 'tasks'
+	| 'projects'
+	| 'labels'
 	| 'changed_tasks'
 	| 'new_labels'
 	| 'new_projects'

@@ -28,7 +28,7 @@ export function OverdueSection({
 	const [isOpen, setIsOpen] = useState(true)
 	const [isPickerOpen, setIsPickerOpen] = useState(false)
 	const inputRef = useRef<HTMLInputElement>(null)
-	const { rescheduleTasks } = useRescheduleTasks()
+	const { rescheduleTasks } = useRescheduleTasks('overdue_bulk')
 	const closeEditCard = useCloseEditCard(tasks.map(({ id }) => id))
 
 	return (

@@ -10,6 +10,7 @@ import {
 import { SITE_NAME } from '@/modules/landing/presentation/landing.constants'
 import { OG_IMAGE_SIZE } from '../blog.constants'
 import { PostByline } from '../components/post-byline'
+import { PostLink } from '../components/post-link'
 import {
 	getPostLastModified,
 	getPostOgImagePath,
@@ -104,6 +105,7 @@ function PostRoute() {
 		<ProsePage
 			byline={<PostByline post={post} />}
 			content={content}
+			link={PostLink}
 			title={post.title}
 		/>
 	)

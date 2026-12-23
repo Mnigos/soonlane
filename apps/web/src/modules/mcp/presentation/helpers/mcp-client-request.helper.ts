@@ -100,6 +100,11 @@ export function toggleAccess(ticked: McpAccess[], item: McpAccess) {
 	return item === 'write' ? ACCESS_ORDER : [...ticked, item]
 }
 
+/** The access a scope {@link toScope} built grants; edit counts as write whether or not see comes with it. */
+export function readGrantedAccess(scope: string): McpAccess {
+	return scope.split(' ').includes(MCP_SCOPES.write) ? 'write' : 'read'
+}
+
 /** The scope Allow posts: the ticked access, with `offline_access` when the agent asked for it. */
 export function toScope(ticked: McpAccess[], keepsRefresh: boolean) {
 	const scopes: string[] = ticked.map(item => MCP_SCOPES[item])

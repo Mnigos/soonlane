@@ -1,9 +1,16 @@
+import type { LandingCtaLocation } from '@soonlane/analytics'
 import { cn } from '@soonlane/ui/cn'
 import { buttonVariants } from '@soonlane/ui/components/button'
 import { APP_ORIGIN } from '../landing-environment.constants'
 import { GetStartedButton } from './get-started-button'
 
-export function HomeCallToAction() {
+interface HomeCallToActionProps {
+	location: LandingCtaLocation
+}
+
+export function HomeCallToAction({
+	location,
+}: Readonly<HomeCallToActionProps>) {
 	return (
 		<>
 			<a
@@ -17,7 +24,7 @@ export function HomeCallToAction() {
 			</a>
 
 			<div className="signed-in:hidden contents">
-				<GetStartedButton />
+				<GetStartedButton location={location} />
 			</div>
 		</>
 	)

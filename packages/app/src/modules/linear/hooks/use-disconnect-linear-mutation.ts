@@ -6,7 +6,7 @@ import { LINEAR_COPY } from '../helpers/linear-copy.constants'
 /** Disconnects one workspace; its toast names the workspace as the cached status read it, since the menu that asked has closed by then, and the pins' live status is read again. */
 export function useDisconnectLinearMutation() {
 	const queryClient = useQueryClient()
-	const { showToast } = getHostPorts()
+	const { capture, showToast } = getHostPorts()
 
 	return useMutation(
 		orpcQuery.linear.disconnect.mutationOptions({
@@ -14,12 +14,16 @@ export function useDisconnectLinearMutation() {
 				const status = queryClient.getQueryData(
 					orpcQuery.linear.status.queryKey()
 				)
-				const workspace =
-					status?.state === 'connected'
-						? status.connections.find(connection => connection.id === id)
-								?.workspace
-						: undefined
+				const connections =
+					status?.state === 'connected' ? status.connections : []
+				const workspace = connections.find(
+					connection => connection.id === id
+				)?.workspace
 
+				capture('linear_disconnected', {
+					workspaceCount: connections.filter(connection => connection.id !== id)
+						.length,
+				})
 				showToast(
 					workspace
 						? LINEAR_COPY.toastWorkspaceDisconnected.replace(
