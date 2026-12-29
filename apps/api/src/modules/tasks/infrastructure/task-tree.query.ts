@@ -4,6 +4,7 @@ import type { CalendarDate } from '@soonlane/domain'
 import { and, eq, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm'
 import { type OwnedTasks, ownedTasks, type Queries } from './owned-tasks.query'
 import type {
+	AdvancedTask,
 	DueDateAdvance,
 	TaskCompletion,
 	TaskKey,
@@ -21,7 +22,7 @@ const REOPENED_PROGRESS = sql`case when ${task.goalProgress} >= ${task.goalTarge
  * Carries a write on the task down to its subtasks. Completing it stamps its open subtasks with its own `completedAt`, so
  * reopening it reopens exactly those, and its completed ancestors so no open task sits under a completed one; every task it
  * reopens drops below its goal's target, so its next edit or log does not complete or advance it again. Moving it to its
- * next occurrence from `advancedFrom` reopens every subtask at no progress and moves their dates along.
+ * next occurrence from `advancedFrom` reopens every subtask at no progress and moves their dates along; each keeps its own Do first.
  */
 export async function updateSubtree(
 	tasks: OwnedTasks,
@@ -77,11 +78,12 @@ function getRestoredProgress(
 
 /**
  * Completes the task with its open subtasks, or reopens it with the subtasks completed with it. A restored due date (Undo of
- * an advance) moves the subtasks' dates back by as much; the subtasks the advance reopened stay open.
+ * an advance) moves the subtasks' dates back by as much; the subtasks the advance reopened stay open. `doFirst` true on a task left
+ * without a due date violates `TASK_DO_FIRST_DUE_DATE_CHECK`, which rolls the whole write back.
  */
 export async function setCompletion(
 	transaction: Queries,
-	{ ownerId, id, completedAt, dueDate, progress, goal }: TaskCompletion
+	{ ownerId, id, completedAt, dueDate, progress, goal, doFirst }: TaskCompletion
 ): Promise<Task | undefined> {
 	const tasks = ownedTasks(transaction, ownerId)
 	const locked = await tasks.lockPath(id)
@@ -100,6 +102,7 @@ export async function setCompletion(
 				dueDate,
 				...(goal && { goalTarget: goal.target, goalUnit: goal.unit ?? null }),
 				goalProgress: getRestoredProgress(progress, goal),
+				doFirst,
 			},
 			eq(task.id, id)
 		)
@@ -115,20 +118,21 @@ export async function setCompletion(
 }
 
 /**
- * Moves an open repeating task from `from` to `to` with its subtasks. A concurrent completion that moved it first, or a
- * completed ancestor that completed it, leaves both as they are.
+ * Moves an open repeating task from `from` to `to` with its subtasks; the task loses its Do first, the subtasks keep theirs. A concurrent
+ * completion that moved it first, or a completed ancestor that completed it, leaves both as they are.
  */
 export async function advanceDueDate(
 	transaction: Queries,
 	{ ownerId, id, from, to }: DueDateAdvance
-): Promise<Task | undefined> {
+): Promise<AdvancedTask | undefined> {
 	const tasks = ownedTasks(transaction, ownerId)
+	const locked = await tasks.lockPath(id)
 
-	await tasks.lockPath(id)
+	if (!locked) return undefined
 
 	const [row] = await tasks
 		.update(
-			{ dueDate: to, goalProgress: 0 },
+			{ dueDate: to, goalProgress: 0, doFirst: false },
 			and(
 				eq(task.id, id),
 				eq(task.dueDate, from),
@@ -144,5 +148,5 @@ export async function advanceDueDate(
 
 	const [advanced] = await tasks.withRelations([row])
 
-	return advanced
+	return advanced && { task: advanced, previousDoFirst: locked.doFirst }
 }

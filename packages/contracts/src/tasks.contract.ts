@@ -110,6 +110,7 @@ const taskInputSchema = z.object({
 	dueDate: calendarDateSchema.optional(),
 	dueTime: dueTimeSchema.optional(),
 	durationMinutes: durationMinutesSchema.optional(),
+	doFirst: z.boolean().optional(),
 	priority: prioritySchema.optional(),
 	repeat: repeatInputSchema.optional(),
 	labelIds: z
@@ -143,6 +144,19 @@ const undatedTaskRule = {
 	message: 'A due time or repeat rule needs a due date.',
 }
 
+/** For inputs that carry the whole task, where an absent due date means none. */
+function isDatedWhenDoFirst({
+	dueDate,
+	doFirst,
+}: Pick<z.infer<typeof taskInputSchema>, 'dueDate' | 'doFirst'>) {
+	return Boolean(dueDate) || !doFirst
+}
+
+const doFirstWithoutDate = {
+	path: ['doFirst'],
+	message: 'Do first needs a due date.',
+}
+
 const durationWithoutTime = { message: 'A duration needs a due time.' }
 
 /**
@@ -152,6 +166,7 @@ const durationWithoutTime = { message: 'A duration needs a due time.' }
 export const createTaskInputSchema = taskInputSchema
 	.extend({ parentId: taskIdSchema.optional() })
 	.refine(isDatedWhenTimedOrRepeating, undatedTaskRule)
+	.refine(isDatedWhenDoFirst, doFirstWithoutDate)
 	.refine(
 		({ dueTime, durationMinutes }) =>
 			durationMinutes === undefined || dueTime !== undefined,
@@ -165,8 +180,8 @@ export type CreateTaskInput = z.infer<typeof createTaskInputSchema>
 
 /**
  * For desktop apps that bundle a UI from before `tasks.edit`; the API maps it onto an edit until it can ask outdated apps to update.
- * Replaces every field (an absent description, due date or time clears it) but five that an absent value keeps for clients from before they could be edited
- * and for edits that do not show them: the repeat rule (cleared anyway without a due date), the duration (cleared anyway without a due time), the goal and
+ * Replaces every field (an absent description, due date or time clears it) but six that an absent value keeps for clients from before they could be edited
+ * and for edits that do not show them: the repeat rule (cleared anyway without a due date), the duration (cleared anyway without a due time), Do first (cleared anyway without a due date), the goal and
  * the project (null clears them) and the labels (`labelIds`, `[]` included, replaces them, leaving out ids that are not the owner's labels).
  * A `projectId` that is not the owner's project fails with NOT_FOUND; a duration the edit leaves without a due time, or another project
  * for a subtask, fails with BAD_REQUEST.
@@ -183,12 +198,13 @@ export const updateTaskInputSchema = taskInputSchema
 		today: calendarDateSchema.optional(),
 	})
 	.refine(isDatedWhenTimedOrRepeating, undatedTaskRule)
+	.refine(isDatedWhenDoFirst, doFirstWithoutDate)
 export type UpdateTaskInput = z.infer<typeof updateTaskInputSchema>
 
 /**
  * Writes only the fields it carries: absent keeps the stored value, null clears the description, due date, due time, duration,
- * repeat rule, goal or project, no due date also clears the time, duration and rule, and no due time the duration.
- * `labelIds`, `today` and the duration's BAD_REQUEST work as in `tasks.update`.
+ * repeat rule, goal or project, no due date also clears the time, duration, rule and Do first, and no due time the duration.
+ * `labelIds`, `today` and the duration's BAD_REQUEST work as in `tasks.update`; Do first on a task without a due date is a BAD_REQUEST too.
  */
 export const editTaskInputSchema = taskInputSchema
 	.partial()
@@ -204,9 +220,13 @@ export const editTaskInputSchema = taskInputSchema
 		today: calendarDateSchema.optional(),
 	})
 	.refine(isDatedWhenTimedOrRepeating, undatedTaskRule)
+	.refine(
+		({ dueDate, doFirst }) => dueDate !== null || !doFirst,
+		doFirstWithoutDate
+	)
 export type EditTaskInput = z.infer<typeof editTaskInputSchema>
 
-/** `completed` when the edit's goal completed the task: the due date it was completed on (none for a task without one) and the goal and progress Undo restores. */
+/** `completed` when the edit's goal completed the task: the due date it was completed on (none for a task without one) and the goal, progress and Do first Undo restores. */
 export const updateTaskOutputSchema = z.object({
 	task: taskSchema,
 	completed: z
@@ -214,6 +234,7 @@ export const updateTaskOutputSchema = z.object({
 			dueDate: storedCalendarDateSchema.optional(),
 			progress: z.int(),
 			goal: z.object({ target: z.int(), unit: z.string().optional() }),
+			doFirst: z.boolean().optional(),
 		})
 		.optional(),
 })
@@ -227,18 +248,23 @@ export const completeTaskInputSchema = taskIdInputSchema.extend({
 	dueDate: calendarDateSchema.optional(),
 })
 
-/** `changed` is false when the task was already completed or had already moved on, so the call left nothing to undo. */
+/**
+ * `changed` is false when the task was already completed or had already moved on, so the call left nothing to undo. `previousDoFirst` is the
+ * Do first a repeating task had before it moved on, for Undo; absent when the task did not move on.
+ */
 export const completeTaskOutputSchema = z.object({
 	task: taskSchema,
 	changed: z.boolean(),
+	previousDoFirst: z.boolean().optional(),
 })
 export type CompleteTaskOutput = z.infer<typeof completeTaskOutputSchema>
 
-/** Undo of a repeating task sends the due date and the goal progress it had before completing; Undo of an edit that completed it also sends the goal. */
+/** Undo of a repeating task sends the due date, goal progress and Do first it had before completing; Undo of an edit that completed it also sends the goal. `doFirst` true on a task without a due date is a BAD_REQUEST. */
 export const uncompleteTaskInputSchema = taskIdInputSchema.extend({
 	dueDate: calendarDateSchema.optional(),
 	progress: z.int().min(0).max(GOAL_TARGET_MAX).optional(),
 	goal: goalInputSchema.optional(),
+	doFirst: z.boolean().optional(),
 })
 
 const RESCHEDULE_MAX_TASKS = 1000
@@ -269,7 +295,11 @@ export const logProgressOutputSchema = z.object({
 	task: taskSchema,
 	logged: z.int(),
 	completed: z
-		.object({ dueDate: storedCalendarDateSchema.optional(), progress: z.int() })
+		.object({
+			dueDate: storedCalendarDateSchema.optional(),
+			progress: z.int(),
+			doFirst: z.boolean().optional(),
+		})
 		.optional(),
 })
 export type LogProgressOutput = z.infer<typeof logProgressOutputSchema>
@@ -313,7 +343,10 @@ export const tasksContract = {
 		.input(completeTaskInputSchema)
 		.output(completeTaskOutputSchema),
 	uncomplete: oc
-		.errors(taskErrors)
+		.errors({
+			...taskErrors,
+			BAD_REQUEST: { message: doFirstWithoutDate.message },
+		})
 		.input(uncompleteTaskInputSchema)
 		.output(z.object({ task: taskSchema })),
 	reschedule: oc

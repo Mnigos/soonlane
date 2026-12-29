@@ -35,6 +35,7 @@ import { project } from './projects.schema'
 
 export const TASK_PROJECT_FOREIGN_KEY = 'task_project_id_project_id_fkey'
 export const TASK_DURATION_DUE_TIME_CHECK = 'task_duration_due_time'
+export const TASK_DO_FIRST_DUE_DATE_CHECK = 'task_do_first_due_date'
 export const TASK_PARENT_FOREIGN_KEY = 'task_parent_fkey'
 
 function toSqlList(values: readonly string[]) {
@@ -55,6 +56,7 @@ export const task = pgTable(
 		dueDate: date('due_date', { mode: 'string' }).$type<CalendarDate>(),
 		dueTime: time('due_time', { precision: 0 }),
 		durationMinutes: smallint('duration_minutes'),
+		doFirst: boolean('do_first').notNull().default(false),
 		priority: smallint('priority').notNull().default(4).$type<TaskPriority>(),
 		createdAt: timestamp('created_at', { withTimezone: true })
 			.notNull()
@@ -111,6 +113,10 @@ export const task = pgTable(
 		check(
 			TASK_DURATION_DUE_TIME_CHECK,
 			sql`${table.durationMinutes} is null or ${table.dueTime} is not null`
+		),
+		check(
+			TASK_DO_FIRST_DUE_DATE_CHECK,
+			sql`not ${table.doFirst} or ${table.dueDate} is not null`
 		),
 		check(
 			'task_repeat_all_or_none',

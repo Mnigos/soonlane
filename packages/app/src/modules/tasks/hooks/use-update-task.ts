@@ -94,6 +94,8 @@ export function useUpdateTask(today: CalendarDate) {
 							: description || undefined,
 					priority: edit.priority ?? current.priority,
 					...getEditedSchedule(current, edit),
+					doFirst:
+						edit.dueDate === null ? false : (edit.doFirst ?? current.doFirst),
 					labels: labelIds
 						? knownLabels.filter(label => labelIds.includes(label.id))
 						: current.labels,
@@ -144,7 +146,7 @@ export function useUpdateTask(today: CalendarDate) {
 			onSuccess: ({ task, completed }) => {
 				if (!completed) return
 
-				const { dueDate, progress, goal } = completed
+				const { dueDate, progress, goal, doFirst } = completed
 
 				announceCompletion({ ...task, dueDate }, today, 'goal', () =>
 					uncomplete.mutate({
@@ -152,6 +154,7 @@ export function useUpdateTask(today: CalendarDate) {
 						dueDate: task.repeat ? dueDate : undefined,
 						progress,
 						goal,
+						doFirst: task.repeat ? doFirst : undefined,
 					})
 				)
 			},

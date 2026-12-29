@@ -35,7 +35,7 @@ import {
 	type CompletionDates,
 	type RestoredOccurrence,
 	failDeletedReference,
-	failTimelessDuration,
+	failInvalidSchedule,
 	getAdvance,
 	getScheduleUpdate,
 	requireLabel,
@@ -101,7 +101,7 @@ export class TasksService extends Context.Service<
 			ownerId: UserId,
 			id: TaskId,
 			restored: RestoredOccurrence
-		) => Effect.Effect<Task, TaskNotFound | DbError>
+		) => Effect.Effect<Task, TaskNotFound | InvalidTaskEdit | DbError>
 		readonly reschedule: (
 			ownerId: UserId,
 			input: RescheduleTasksInput
@@ -260,16 +260,10 @@ export const TasksServiceLive = Layer.effect(
 
 			return yield* requireTask(
 				yield* repository
-					.update({
-						...input,
-						ownerId,
-						id,
-						...schedule,
-						editedAt,
-					})
+					.update({ ...input, ownerId, id, ...schedule, editedAt })
 					.pipe(
 						Effect.catchTag('DbError', failDeletedReference),
-						Effect.catchTag('DbError', failTimelessDuration)
+						Effect.catchTag('DbError', failInvalidSchedule)
 					)
 			)
 		})
@@ -308,7 +302,7 @@ export const TasksServiceLive = Layer.effect(
 				...advance,
 			})
 
-			if (advanced) return { task: advanced, changed: true }
+			if (advanced) return { ...advanced, changed: true }
 
 			return {
 				task: yield* requireTask(yield* repository.find({ ownerId, id })),
@@ -322,7 +316,9 @@ export const TasksServiceLive = Layer.effect(
 			restored: RestoredOccurrence
 		) {
 			return yield* requireTask(
-				yield* repository.setCompletion({ ownerId, id, ...restored })
+				yield* repository
+					.setCompletion({ ownerId, id, ...restored })
+					.pipe(Effect.catchTag('DbError', failInvalidSchedule))
 			)
 		})
 

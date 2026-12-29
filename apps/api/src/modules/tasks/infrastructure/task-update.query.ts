@@ -1,6 +1,5 @@
 import type { GoalInput, UpdateTaskOutput } from '@soonlane/contracts'
 import { type TaskRow, task, taskLabel } from '@soonlane/db'
-import type { CalendarDate } from '@soonlane/domain'
 import { and, eq, inArray, notInArray } from 'drizzle-orm'
 import { ownedBy, ownedTasks, type Queries } from './owned-tasks.query'
 import { updateSubtree } from './task-tree.query'
@@ -51,10 +50,10 @@ async function replaceLabels(
 	await ownedTasks(transaction, ownerId).assignLabels(id, labelIds)
 }
 
-/** What Undo restores: the goal and progress before the edit, and the due date it completed on. */
+/** What Undo restores: the goal and progress before the edit, and the due date and Do first it completed with. */
 function getCompleted(
 	previous: TaskRow,
-	dueDate: CalendarDate | null
+	{ dueDate, doFirst }: Pick<TaskRow, 'dueDate'> & Pick<TaskUpdate, 'doFirst'>
 ): UpdateTaskOutput['completed'] {
 	if (previous.goalTarget === null) return undefined
 
@@ -62,6 +61,7 @@ function getCompleted(
 		dueDate: dueDate ?? undefined,
 		progress: previous.goalProgress,
 		goal: { target: previous.goalTarget, unit: previous.goalUnit ?? undefined },
+		doFirst: doFirst ?? previous.doFirst,
 	}
 }
 
@@ -69,7 +69,7 @@ function getCompleted(
  * Saves an edit on the row it locks first, so the goal's clamp sees the progress concurrent logs left and the
  * `task_goal_progress_range` check always holds. When the goal it leaves (new or kept) is at or below the progress of
  * an open task, the edit completes it like a log reaching the target: a repeating task moves to `nextDueDate` with no
- * progress, any other gets `completedAt`, and its subtasks follow. So no open task sits at its target after an edit.
+ * progress and no Do first, any other gets `completedAt`, and its subtasks follow. So no open task sits at its target after an edit.
  * Writes only the columns the edit carries; a project goes to the whole subtree, and a subtask keeps the one it has (the
  * service let through only that one).
  */
@@ -83,6 +83,7 @@ export async function updateTask(
 		dueDate,
 		dueTime,
 		durationMinutes,
+		doFirst,
 		priority,
 		repeat,
 		labelIds,
@@ -106,7 +107,9 @@ export async function updateTask(
 	const columns = {
 		title,
 		description: description === '' ? null : description,
-		dueDate: isAdvanced ? nextDueDate : dueDate,
+		...(isAdvanced
+			? { dueDate: nextDueDate, doFirst: false }
+			: { dueDate, doFirst }),
 		dueTime,
 		durationMinutes,
 		priority,
@@ -137,7 +140,9 @@ export async function updateTask(
 	return (
 		updated && {
 			task: updated,
-			completed: isCompleted ? getCompleted(previous, from) : undefined,
+			completed: isCompleted
+				? getCompleted(previous, { dueDate: from, doFirst })
+				: undefined,
 		}
 	)
 }

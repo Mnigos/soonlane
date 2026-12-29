@@ -1,0 +1,2 @@
+ALTER TABLE "task" ADD COLUMN "do_first" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "task" ADD CONSTRAINT "task_do_first_due_date" CHECK (not "do_first" or "due_date" is not null);

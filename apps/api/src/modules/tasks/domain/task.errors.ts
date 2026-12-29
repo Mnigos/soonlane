@@ -19,6 +19,16 @@ export class TaskDurationWithoutTime extends Data.TaggedError(
 	}
 }
 
+export class TaskDoFirstWithoutDate extends Data.TaggedError(
+	'TaskDoFirstWithoutDate'
+) {
+	readonly code = 'BAD_REQUEST'
+
+	override get message() {
+		return 'Do first needs a due date.'
+	}
+}
+
 export class SubtaskTooDeep extends Data.TaggedError('SubtaskTooDeep') {
 	readonly code = 'CONFLICT'
 
@@ -64,4 +74,7 @@ export type SubtaskRefusal =
 	| SubtaskLimitReached
 
 /** An edit the task cannot take as sent. */
-export type InvalidTaskEdit = TaskDurationWithoutTime | SubtaskProjectLocked
+export type InvalidTaskEdit =
+	| TaskDurationWithoutTime
+	| TaskDoFirstWithoutDate
+	| SubtaskProjectLocked

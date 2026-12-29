@@ -2,6 +2,7 @@ import type {
 	CreateTaskInput,
 	EditTaskInput,
 	GoalInput,
+	Task,
 } from '@soonlane/contracts'
 import type {
 	CalendarDate,
@@ -57,6 +58,8 @@ export interface TaskCompletion {
 	dueDate?: CalendarDate
 	progress?: number
 	goal?: GoalInput
+	/** Absent keeps it; true on a task without a due date fails the write. */
+	doFirst?: boolean
 }
 
 export interface TaskKey {
@@ -68,6 +71,12 @@ export interface TaskKey {
 export interface DueDateAdvance extends TaskKey {
 	from: CalendarDate
 	to: CalendarDate
+}
+
+/** A task moved to its next occurrence, with the Do first its locked row had before the move cleared it. */
+export interface AdvancedTask {
+	task: Task
+	previousDoFirst: boolean
 }
 
 export interface TaskReschedule {
