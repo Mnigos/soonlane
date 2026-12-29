@@ -42,7 +42,7 @@ export function registerReadTools(
 		{
 			title: 'List open tasks',
 			description:
-				"The user's open tasks for one view, in day order, in three lists: `undated` (no due date; without a label or project filter only those in no project, the Inbox), `overdue` (due before `today`, whatever the range) and `scheduled` (due on or after `today`; with `from` and `to`, only those due within that range, so a range that starts before `today` still puts earlier tasks in `overdue`). Leaves out completed tasks (list_completed_tasks) and subtasks without a due date (list_subtasks). `labelId` and `projectId` keep only the tasks with that label and in that project; an id that is not the user's answers not found. Each list holds at most 100 tasks; `hasMore` is true when one was cut, so narrow the range or add a filter.",
+				"The user's open tasks for one view, in day order (within a day, tasks marked `doFirst` lead), in three lists: `undated` (no due date; without a label or project filter only those in no project, the Inbox), `overdue` (due before `today`, whatever the range; `doFirst` tasks lead the whole list) and `scheduled` (due on or after `today`; with `from` and `to`, only those due within that range, so a range that starts before `today` still puts earlier tasks in `overdue`). Leaves out completed tasks (list_completed_tasks) and subtasks without a due date (list_subtasks). `labelId` and `projectId` keep only the tasks with that label and in that project; an id that is not the user's answers not found. Each list holds at most 100 tasks; `hasMore` is true when one was cut, so narrow the range or add a filter.",
 			inputSchema: listTasksToolInputSchema,
 			annotations: READ_ONLY,
 		},
@@ -94,7 +94,7 @@ export function registerReadTools(
 		{
 			title: 'Get a task',
 			description:
-				"One of the user's tasks, open or completed, with its labels, project, repeat, goal progress, parent and subtask counts. Answers not found for an id that is not one of the user's tasks.",
+				"One of the user's tasks, open or completed, with its labels, project, repeat, goal progress, whether it is marked to do first (`doFirst`), parent and subtask counts. Answers not found for an id that is not one of the user's tasks.",
 			inputSchema: taskIdToolInputSchema,
 			annotations: READ_ONLY,
 		},

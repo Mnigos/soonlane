@@ -101,7 +101,7 @@ export function registerWriteTools(
 		'update_task',
 		{
 			title: 'Edit a task',
-			description: `Changes the fields given on one of the user's tasks and keeps every field left out, so send only what should change, with two exceptions: a new \`dueTime\` or \`repeat\` needs \`dueDate\` too (the task's current one to keep it), and a new \`goal\` needs \`today\`. null clears a field; \`labelIds\` replaces the whole label set. Returns the task, and \`completed\` when a new goal at or below the progress completed it (a repeating task moves to its next occurrence instead). Does not complete, reopen or delete a task: use complete_task and uncomplete_task. ${NOT_FOUND}`,
+			description: `Changes the fields given on one of the user's tasks and keeps every field left out, so send only what should change, with two exceptions: a new \`dueTime\` or \`repeat\` needs \`dueDate\` too (the task's current one to keep it), and a new \`goal\` needs \`today\`. null clears a field; \`labelIds\` replaces the whole label set. \`doFirst\` true is refused for a task without a due date, and clearing \`dueDate\` clears it. Returns the task, and \`completed\` when a new goal at or below the progress completed it (a repeating task moves to its next occurrence instead). Does not complete, reopen or delete a task: use complete_task and uncomplete_task. ${NOT_FOUND}`,
 			inputSchema: updateTaskToolInputSchema,
 			annotations: { ...WRITES, destructiveHint: true, idempotentHint: false },
 		},
@@ -125,7 +125,7 @@ export function registerWriteTools(
 		'complete_task',
 		{
 			title: 'Complete a task',
-			description: `Completes one of the user's tasks with its open subtasks and returns it; its parent stays open. A goal task completes whatever its progress (log_progress adds to the progress instead). A repeating task is never closed: it moves to its next occurrence (the first after its due date that is not before \`today\`, or one step after \`today\` for a rule that repeats from completion) with its goal progress at 0, and its subtasks reopen and move along. \`changed\` is false when the task was already completed or had already moved on from \`dueDate\`, so a retry with the same \`dueDate\` is safe. ${NOT_FOUND}`,
+			description: `Completes one of the user's tasks with its open subtasks and returns it; its parent stays open. A goal task completes whatever its progress (log_progress adds to the progress instead). A repeating task is never closed: it moves to its next occurrence (the first after its due date that is not before \`today\`, or one step after \`today\` for a rule that repeats from completion) with its goal progress at 0 and \`doFirst\` off, and its subtasks reopen and move along. \`changed\` is false when the task was already completed or had already moved on from \`dueDate\`, so a retry with the same \`dueDate\` is safe. ${NOT_FOUND}`,
 			inputSchema: completeTaskToolInputSchema,
 			annotations: { ...WRITES, destructiveHint: false, idempotentHint: false },
 		},
@@ -145,7 +145,7 @@ export function registerWriteTools(
 		'uncomplete_task',
 		{
 			title: 'Reopen a task',
-			description: `Reopens one of the user's completed tasks with the subtasks completed with it, and its completed parents, and returns it. A repeating task was moved on rather than completed: to undo that, pass the \`dueDate\` it had before. ${NOT_FOUND}`,
+			description: `Reopens one of the user's completed tasks with the subtasks completed with it, and its completed parents, and returns it. A repeating task was moved on rather than completed: to undo that, pass the \`dueDate\` it had before, and \`doFirst\` true if it was marked to do first. ${NOT_FOUND}`,
 			inputSchema: uncompleteTaskToolInputSchema,
 			annotations: { ...WRITES, destructiveHint: false, idempotentHint: true },
 		},
@@ -153,7 +153,7 @@ export function registerWriteTools(
 			await run(
 				'uncomplete_task',
 				Effect.gen(function* () {
-					const { id, dueDate, progress, goal } = yield* parseInput(
+					const { id, dueDate, progress, goal, doFirst } = yield* parseInput(
 						uncompleteTaskInputSchema,
 						args
 					)
@@ -164,6 +164,7 @@ export function registerWriteTools(
 							dueDate,
 							progress,
 							goal,
+							doFirst,
 						}),
 					}
 				})
@@ -175,7 +176,7 @@ export function registerWriteTools(
 		{
 			title: 'Reschedule tasks',
 			description:
-				"Moves the user's open tasks among `ids` to `dueDate`, keeping their due time, repeat rule and subtasks as they are, and returns the tasks it moved. Ids of completed tasks, or that are not the user's tasks, are skipped rather than refused, so compare the result with `ids`.",
+				"Moves the user's open tasks among `ids` to `dueDate`, keeping their due time, repeat rule, `doFirst` and subtasks as they are, and returns the tasks it moved. Ids of completed tasks, or that are not the user's tasks, are skipped rather than refused, so compare the result with `ids`.",
 			inputSchema: rescheduleTasksToolInputSchema,
 			annotations: { ...WRITES, destructiveHint: true, idempotentHint: true },
 		},
@@ -242,7 +243,7 @@ export function registerWriteTools(
 		{
 			title: 'Log progress on a goal',
 			description:
-				"Adds `amount` to the goal progress of one of the user's tasks, kept between 0 and the goal's target, and returns the task with `logged`, the amount applied. Reaching the target completes the task and `completed` says so; a repeating task instead moves to its next occurrence (the first after its due date that is not before `today`, or one step after `today` for a rule that repeats from completion) with progress 0. Taking progress back below the target reopens a task it completed. A repeating task that is no longer due on `dueDate` takes nothing and answers as it is with `logged` 0, so a repeated call with the same `dueDate` cannot add to its next occurrence. Otherwise every call adds, also a repeated one on an occurrence it did not complete: when unsure whether a call went through, read the task with get_task before calling again. A task without a goal, or an id that is not one of the user's tasks, answers not found.",
+				"Adds `amount` to the goal progress of one of the user's tasks, kept between 0 and the goal's target, and returns the task with `logged`, the amount applied. Reaching the target completes the task and `completed` says so; a repeating task instead moves to its next occurrence (the first after its due date that is not before `today`, or one step after `today` for a rule that repeats from completion) with progress 0 and `doFirst` off. Taking progress back below the target reopens a task it completed. A repeating task that is no longer due on `dueDate` takes nothing and answers as it is with `logged` 0, so a repeated call with the same `dueDate` cannot add to its next occurrence. Otherwise every call adds, also a repeated one on an occurrence it did not complete: when unsure whether a call went through, read the task with get_task before calling again. A task without a goal, or an id that is not one of the user's tasks, answers not found.",
 			inputSchema: logProgressToolInputSchema,
 			annotations: { ...WRITES, destructiveHint: false, idempotentHint: false },
 		},
