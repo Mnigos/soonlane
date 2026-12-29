@@ -119,6 +119,9 @@ export const createTaskToolInputSchema = z.object({
 	durationMinutes: taskFields.durationMinutes.describe(
 		'How long it takes, in minutes from 5 to 1440; needs `dueTime`.'
 	),
+	doFirst: taskFields.doFirst.describe(
+		'True marks the task to do first: it leads its day, and all of Overdue once late. Needs `dueDate`.'
+	),
 	priority: taskFields.priority.describe(
 		'1 is the most urgent, 4 the default.'
 	),
@@ -152,13 +155,16 @@ export const updateTaskToolInputSchema = z.object({
 	title: editFields.title.describe('A new title.'),
 	description: editFields.description.describe('New notes; null clears them.'),
 	dueDate: editFields.dueDate.describe(
-		"A new due date, YYYY-MM-DD, in the user's local calendar; null clears it and with it the due time, duration and repeat rule. Required with a new `dueTime` or `repeat`: send the task's current due date to keep it."
+		"A new due date, YYYY-MM-DD, in the user's local calendar; null clears it and with it the due time, duration, repeat rule and `doFirst`. Required with a new `dueTime` or `repeat`: send the task's current due date to keep it."
 	),
 	dueTime: editFields.dueTime.describe(
 		"A new due time, HH:MM on a 24-hour clock in local time, sent with `dueDate` (the task's current one to keep the date); null clears it and the duration."
 	),
 	durationMinutes: editFields.durationMinutes.describe(
 		'A new duration in minutes from 5 to 1440, which needs a due time; null clears it.'
+	),
+	doFirst: editFields.doFirst.describe(
+		'True marks the task to do first, which needs a due date, the stored one or a new `dueDate`; false takes the mark off. A new date keeps it; moving a repeating task to its next occurrence takes it off.'
 	),
 	priority: editFields.priority.describe(
 		'A new priority: 1 is the most urgent, 4 the default.'
@@ -208,6 +214,9 @@ export const uncompleteTaskToolInputSchema = z.object({
 		.describe(
 			'The goal to put back, as a `completed` result of update_task reported it.'
 		),
+	doFirst: uncompleteTaskInputSchema.shape.doFirst.describe(
+		'Whether the task was marked to do first before it moved on: as the task showed before complete_task, or as a `completed` result of update_task or log_progress reported it. true is refused for a task without a due date.'
+	),
 })
 
 export const rescheduleTasksToolInputSchema = z.object({
