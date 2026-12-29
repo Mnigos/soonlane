@@ -53,6 +53,7 @@ export type Queries = Pick<
 
 const DAY_ORDER_SQL: Record<TaskDayOrderKey, SQL> = {
 	dueDate: asc(task.dueDate),
+	doFirst: desc(task.doFirst),
 	dueTime: sql`${task.dueTime} asc nulls last`,
 	priority: asc(task.priority),
 	createdAt: asc(task.createdAt),

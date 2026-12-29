@@ -18,6 +18,7 @@ export async function updateProgress(
 				id: task.id,
 				progress: task.goalProgress,
 				dueDate: task.dueDate,
+				doFirst: task.doFirst,
 				repeatUnit: task.repeatUnit,
 				completedAt: task.completedAt,
 			})
@@ -44,6 +45,9 @@ export async function updateProgress(
 			dueDate:
 				advances &&
 				sql`case when ${advances} then ${advance.to} else ${task.dueDate} end`,
+			doFirst:
+				advances &&
+				sql`case when ${advances} then false else ${task.doFirst} end`,
 			// Reaching the target completes a task that does not repeat; leaving it reopens, which is how Undo works.
 			completedAt: sql`case
 					when ${isNotNull(task.repeatUnit)} then ${task.completedAt}
@@ -60,6 +64,7 @@ export async function updateProgress(
 			completed: sql<boolean>`${task.dueDate} <> ${before.dueDate} or (${before.completedAt} is null and ${task.completedAt} is not null)`,
 			previousDueDate: before.dueDate,
 			previousProgress: before.progress,
+			previousDoFirst: before.doFirst,
 			previousCompletedAt: before.completedAt,
 		})
 

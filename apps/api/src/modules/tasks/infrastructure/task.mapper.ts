@@ -28,6 +28,7 @@ export function toTask(
 		dueDate: row.dueDate ?? undefined,
 		dueTime: row.dueTime?.slice(0, DUE_TIME_LENGTH),
 		durationMinutes: row.durationMinutes ?? undefined,
+		doFirst: row.doFirst,
 		priority: row.priority,
 		createdAt: row.createdAt,
 		completedAt: row.completedAt ?? undefined,

@@ -25,6 +25,7 @@ import { matchesEveryWord, SEARCH_ORDER } from './task-search.query'
 import { advanceDueDate, setCompletion, updateSubtree } from './task-tree.query'
 import { updateTask } from './task-update.query'
 import type {
+	AdvancedTask,
 	CompletedTasksBefore,
 	CompletedTasksBetween,
 	DueDateAdvance,
@@ -70,7 +71,7 @@ export class TaskRepository extends Context.Service<
 		) => Effect.Effect<Task | undefined, DbError>
 		readonly advanceDueDate: (
 			advance: DueDateAdvance
-		) => Effect.Effect<Task | undefined, DbError>
+		) => Effect.Effect<AdvancedTask | undefined, DbError>
 		readonly rescheduleOpen: (
 			reschedule: TaskReschedule
 		) => Effect.Effect<Task[], DbError>
@@ -269,6 +270,7 @@ export const TaskRepositoryLive = Layer.effect(
 						? {
 								dueDate: row.previousDueDate ?? undefined,
 								progress: row.previousProgress,
+								doFirst: row.previousDoFirst,
 							}
 						: undefined
 

@@ -92,6 +92,7 @@ export const tasksRouter = {
 				dueDate: input.dueDate,
 				progress: input.progress,
 				goal: input.goal,
+				doFirst: input.doFirst,
 			}),
 		}
 	}),

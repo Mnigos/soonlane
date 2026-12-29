@@ -6,8 +6,8 @@ import {
 } from '@soonlane/contracts'
 import {
 	type CalendarDate,
-	TASK_DAY_ORDER,
-	type TaskDayOrderKey,
+	compareInDayOrder,
+	compareInOverdueOrder,
 } from '@soonlane/domain'
 import type { QueryClient, QueryKey } from '@tanstack/react-query'
 import { orpcQuery } from '../../../rpc-query.client'
@@ -43,26 +43,11 @@ export function groupTasksByDay(
 	return days
 }
 
-/** Sorts after every HH:MM due time, so untimed tasks come last like on the server. */
-const UNTIMED = '24:00'
-/** Sorts after every date, so tasks without one come last like the SQL's `asc` (nulls last). */
-const UNDATED = '9999-12-31'
-
-const DAY_ORDER_COMPARATORS: Record<
-	TaskDayOrderKey,
-	(a: Task, b: Task) => number
-> = {
-	dueDate: (a, b) => (a.dueDate ?? UNDATED).localeCompare(b.dueDate ?? UNDATED),
-	dueTime: (a, b) => (a.dueTime ?? UNTIMED).localeCompare(b.dueTime ?? UNTIMED),
-	priority: (a, b) => a.priority - b.priority,
-	createdAt: (a, b) => a.createdAt.getTime() - b.createdAt.getTime(),
-}
-
-function compareTasks(a: Task, b: Task) {
-	return TASK_DAY_ORDER.reduce(
-		(result, key) => result || DAY_ORDER_COMPARATORS[key](a, b),
-		0
-	)
+/** The order the server returns each bucket in. */
+const BUCKET_COMPARATORS: Record<TaskBucket, (a: Task, b: Task) => number> = {
+	undated: compareInDayOrder,
+	overdue: compareInOverdueOrder,
+	scheduled: compareInDayOrder,
 }
 
 export function findTaskPlacement(
@@ -105,7 +90,7 @@ export function withUpdatedTask(list: ListTasksOutput, task: Task) {
 	)
 }
 
-/** The cached list with a task back in its place, keeping every other change to the list. */
+/** The cached list with a task back in its bucket's order, keeping every other change to the list. */
 export function withTask(
 	list: ListTasksOutput,
 	{ bucket, task }: TaskPlacement
@@ -114,7 +99,10 @@ export function withTask(
 
 	if (tasks.some(item => item.id === task.id)) return list
 
-	return { ...list, [bucket]: [...tasks, task].toSorted(compareTasks) }
+	return {
+		...list,
+		[bucket]: [...tasks, task].toSorted(BUCKET_COMPARATORS[bucket]),
+	}
 }
 
 /** Where a task belongs in a list loaded with these filters, as the server would place it; an undated subtask shows only under its parent. */

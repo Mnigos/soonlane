@@ -34,6 +34,8 @@ export const taskSchema = z.object({
 	dueDate: storedCalendarDateSchema.optional(),
 	dueTime: dueTimeSchema.optional(),
 	durationMinutes: durationMinutesSchema.optional(),
+	/** Listed before the other tasks of its day and of Overdue; never true without a due date. */
+	doFirst: z.boolean(),
 	priority: prioritySchema,
 	createdAt: z.date(),
 	completedAt: z.date().optional(),
