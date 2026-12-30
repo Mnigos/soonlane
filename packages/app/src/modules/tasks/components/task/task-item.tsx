@@ -45,6 +45,16 @@ const ROW_ABOVE_OPEN_CLASS = 'relative z-10'
 const ROW_CONTROL_CLASS =
 	'-my-1.5 opacity-0 group-focus-within/task:opacity-100 group-hover/task:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100'
 
+/**
+ * A Do first row's tint and teal rule on the left; only that side is teal, so the hairline below stays grey. The negative
+ * margins equal the border and padding, so the circle, title and "…" line up with other rows; on phones the rule sits
+ * closer to the circle, which leaves the chevron room in the 24px page gutter.
+ */
+const DO_FIRST_ROW_CLASS =
+	'-mr-1 -ml-1.5 border-l-2 border-l-primary bg-card pr-1 pl-1 md:-ml-3 md:pl-2.5'
+/** Keeps the chevron left of the teal rule: `right-full` starts inside the 2px border, and the narrower phone width fits the gutter. */
+const DO_FIRST_CHEVRON_CLASS = 'mr-0.5 w-4.5 md:w-6'
+
 export function TaskItem({
 	task,
 	today,
@@ -66,10 +76,12 @@ export function TaskItem({
 			: getDueLabel(task.dueDate, task, today))
 	const titleId = useId()
 	const [isViewing, setIsViewing] = useState(false)
-	const { changeDate: changeMenuDate, changePriority } = useTaskMenuEdits(
-		task,
-		today
-	)
+	const {
+		changeDate: changeMenuDate,
+		changePriority,
+		changeDoFirst,
+		toggleDoFirst,
+	} = useTaskMenuEdits(task, today)
 	const [isPickingDate, setIsPickingDate] = useState(false)
 	const triggerRef = useRef<HTMLButtonElement>(null)
 	const { menu, openAtPointer } = useTaskMenu()
@@ -93,6 +105,12 @@ export function TaskItem({
 		changeMenuDate(dueDate, choice)
 	}
 
+	/** Focus moves to the "…" before the save, so it follows the task when its row moves within the list. */
+	function changeMenuDoFirst(doFirst: boolean) {
+		triggerRef.current?.focus()
+		changeDoFirst(doFirst)
+	}
+
 	/** The selected row's shortcuts; Enter on its own buttons keeps their native press. */
 	function handleRowKeys(event: KeyboardEvent<HTMLLIElement>) {
 		if (event.repeat || !isShortcutKeydown(event.nativeEvent)) return
@@ -102,6 +120,7 @@ export function TaskItem({
 
 		if (priority) changePriority(priority)
 		else if (key === 't') setIsPickingDate(true)
+		else if (key === 'f' && task.dueDate) toggleDoFirst()
 		else if (key === 'e') {
 			// The row, not one of its buttons, takes focus to the next row once it leaves.
 			event.currentTarget.focus()
@@ -131,7 +150,10 @@ export function TaskItem({
 	return (
 		// oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- the row takes focus only from J and K, then its keys act on the task
 		<li
-			className="group/task relative flex scroll-mt-36 gap-2.5 rounded-xs border-b py-2.5 outline-hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary focus-visible:outline-solid"
+			className={cn(
+				'group/task relative flex scroll-mt-36 gap-2.5 rounded-xs border-b py-2.5 outline-hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary focus-visible:outline-solid',
+				task.doFirst && DO_FIRST_ROW_CLASS
+			)}
 			data-task-id={task.id}
 			onContextMenu={openAtPointer}
 			onKeyDown={handleRowKeys}
@@ -142,7 +164,10 @@ export function TaskItem({
 				<button
 					aria-expanded={isExpanded}
 					aria-label={isExpanded ? 'Hide subtasks' : 'Show subtasks'}
-					className="absolute top-2.25 -left-6 z-10 flex size-6 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary"
+					className={cn(
+						'absolute top-2.25 right-full z-10 flex size-6 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary',
+						task.doFirst && DO_FIRST_CHEVRON_CLASS
+					)}
 					onClick={() => onExpandedChange(!isExpanded)}
 					type="button"
 				>
@@ -164,7 +189,12 @@ export function TaskItem({
 			/>
 
 			<div className="flex min-w-0 flex-1 flex-col gap-0.5">
-				<p className="ph-mask text-sm text-foreground">
+				<p
+					className={cn(
+						'ph-mask text-sm text-foreground',
+						task.doFirst && 'font-medium'
+					)}
+				>
 					<button
 						className="cursor-pointer text-left outline-hidden after:absolute after:inset-0 after:rounded-xs focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-primary focus-visible:after:outline-solid"
 						id={titleId}
@@ -202,6 +232,7 @@ export function TaskItem({
 				menu={menu}
 				onAddSubtask={onAddSubtask}
 				onDateChange={changeDate}
+				onDoFirstChange={changeMenuDoFirst}
 				onEdit={openComposer}
 				onPickingDateChange={setIsPickingDate}
 				onPriorityChange={changePriority}

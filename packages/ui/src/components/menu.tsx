@@ -52,7 +52,7 @@ export function MenuContent({
 }
 
 const ITEM_CLASS =
-	'flex h-8 cursor-pointer items-center gap-3 pr-1.75 pl-2 text-label outline-none select-none data-disabled:pointer-events-none data-disabled:opacity-50 data-checked:bg-hover data-highlighted:bg-hover [&_svg]:shrink-0'
+	'flex h-8 cursor-pointer items-center gap-3 pr-1.75 pl-2 text-label outline-none select-none data-disabled:pointer-events-none data-disabled:opacity-50 data-highlighted:bg-hover [&_svg]:shrink-0'
 
 export function MenuItem({
 	className,
@@ -89,7 +89,7 @@ export function MenuRadioItem({
 }: Readonly<ComponentProps<typeof BaseMenu.RadioItem>>) {
 	return (
 		<BaseMenu.RadioItem
-			className={cn(ITEM_CLASS, className)}
+			className={cn(ITEM_CLASS, 'data-checked:bg-hover', className)}
 			closeOnClick
 			data-slot="menu-radio-item"
 			{...props}
@@ -100,6 +100,27 @@ export function MenuRadioItem({
 				<Check aria-hidden className="size-4" strokeWidth={2.5} />
 			</BaseMenu.RadioItemIndicator>
 		</BaseMenu.RadioItem>
+	)
+}
+
+/** An item that turns a setting on or off, with a teal check on the right while it is on; pass `closeOnClick` to close the menu too. */
+export function MenuCheckboxItem({
+	className,
+	children,
+	...props
+}: Readonly<ComponentProps<typeof BaseMenu.CheckboxItem>>) {
+	return (
+		<BaseMenu.CheckboxItem
+			className={cn(ITEM_CLASS, className)}
+			data-slot="menu-checkbox-item"
+			{...props}
+		>
+			{children}
+
+			<BaseMenu.CheckboxItemIndicator className="ml-auto text-primary-text">
+				<Check aria-hidden className="size-4" strokeWidth={2.5} />
+			</BaseMenu.CheckboxItemIndicator>
+		</BaseMenu.CheckboxItem>
 	)
 }
 

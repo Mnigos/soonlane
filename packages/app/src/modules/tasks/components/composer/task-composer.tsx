@@ -1,13 +1,7 @@
 import { isDefinedError } from '@orpc/client'
 import type { ComposerSource } from '@soonlane/analytics'
-import type {
-	GoalInput,
-	Label,
-	Project,
-	RepeatInput,
-	Task,
-} from '@soonlane/contracts'
-import { type CalendarDate, getEditedRule, type TaskId } from '@soonlane/domain'
+import type { GoalInput, Label, Project, Task } from '@soonlane/contracts'
+import type { CalendarDate, TaskId } from '@soonlane/domain'
 import { cn } from '@soonlane/ui/cn'
 import { ArrowUp, Check, Plus, X } from 'lucide-react'
 import { type KeyboardEvent, type SubmitEvent, useRef, useState } from 'react'
@@ -15,12 +9,17 @@ import { LinearChip } from '../../../linear/components/linear-chip'
 import { LinearPins } from '../../../linear/components/linear-pins'
 import { useTypedLinearIssues } from '../../../linear/hooks/use-typed-linear-issues'
 import { isSaveShortcut } from '../../helpers/composer-key.helper'
-import { getScheduledDate, getTaskEdit } from '../../helpers/task-edit.helper'
+import {
+	getSavedRule,
+	getScheduledDate,
+	getTaskEdit,
+} from '../../helpers/task-edit.helper'
 import { useCreateTaskMutation } from '../../hooks/use-create-task-mutation'
 import { useTypedTitle } from '../../hooks/use-typed-title'
 import { useUpdateTask } from '../../hooks/use-update-task'
 import { TaskActionsMenu } from '../task/task-actions-menu'
 import { ComingSoonButton } from './coming-soon-button'
+import { DoFirstChip } from './do-first-chip'
 import { DueDateChip } from './due-date-chip'
 import { GoalChip } from './goal-chip'
 import { HighlightedTextarea } from './highlighted-input'
@@ -67,16 +66,6 @@ function getCardKind(task: Task | undefined, parentId: TaskId | undefined) {
 	return parentId
 		? { name: 'Add subtask', submit: 'Add subtask', hasProject: false }
 		: { name: 'Add task', submit: 'Add task', hasProject: true }
-}
-
-function getSavedRule(
-	task: Task | undefined,
-	scheduledDate: CalendarDate,
-	repeat: RepeatInput | undefined
-) {
-	return task
-		? getEditedRule(task, scheduledDate, repeat)
-		: repeat && { ...repeat, anchor: scheduledDate }
 }
 
 /**
@@ -127,6 +116,7 @@ export function TaskComposer({
 	const [durationMinutes, setDurationMinutes] = useState(
 		() => task?.durationMinutes
 	)
+	const [doFirst, setDoFirst] = useState(Boolean(task?.doFirst))
 	const scheduledDate = getScheduledDate(
 		openedTask,
 		typedDueDate ?? dueDate,
@@ -134,8 +124,7 @@ export function TaskComposer({
 		today
 	)
 	// The labels name the anchor the save keeps, e.g. the 31st of a monthly task now due Feb 28.
-	const savedRule =
-		scheduledDate && getSavedRule(openedTask, scheduledDate, repeat)
+	const savedRule = getSavedRule(openedTask, scheduledDate, repeat)
 	const [goal, setGoal] = useState<GoalInput | undefined>(
 		task?.goal && { target: task.goal.target, unit: task.goal.unit }
 	)
@@ -170,6 +159,7 @@ export function TaskComposer({
 				dueDate: scheduledDate,
 				dueTime,
 				durationMinutes,
+				doFirst: scheduledDate ? doFirst : false,
 				priority,
 				repeat,
 				labels: pickedLabels,
@@ -194,6 +184,7 @@ export function TaskComposer({
 				dueDate: scheduledDate,
 				dueTime,
 				durationMinutes,
+				doFirst: scheduledDate ? doFirst : undefined,
 				priority,
 				repeat,
 				labelIds: pickedLabels.map(({ id }) => id),
@@ -207,6 +198,7 @@ export function TaskComposer({
 					setDescription('')
 					setDueTime(undefined)
 					setDurationMinutes(undefined)
+					setDoFirst(false)
 					setGoal(undefined)
 					setProject(defaultProject)
 					titleRef.current?.focus()
@@ -309,6 +301,7 @@ export function TaskComposer({
 						pickDueDate()
 						setDueTime(undefined)
 						setDurationMinutes(undefined)
+						setDoFirst(false)
 						pickRepeat(undefined)
 					}}
 					onDurationChange={setDurationMinutes}
@@ -329,6 +322,13 @@ export function TaskComposer({
 					onChange={pickPriority}
 					onKeyDown={handleFieldKeys}
 					value={priority}
+				/>
+
+				<DoFirstChip
+					dueDate={scheduledDate}
+					onChange={setDoFirst}
+					onKeyDown={handleFieldKeys}
+					value={doFirst}
 				/>
 
 				<GoalChip onChange={setGoal} onKeyDown={handleFieldKeys} value={goal} />
