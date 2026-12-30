@@ -41,7 +41,7 @@ export function TaskViewScreen<TItem>({
 				description="It may have been renamed or deleted."
 				title={notFoundTitle}
 			>
-				<TextLink href="/upcoming">Back to Upcoming</TextLink>
+				<TextLink href="/">Back to Upcoming</TextLink>
 			</PlaceholderScreen>
 		)
 
