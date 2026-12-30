@@ -36,7 +36,7 @@ interface TaskRowProps {
 const PRIORITY_TINT_ALPHA = '26'
 const MORE_DOTS = [0, 1, 2]
 
-/** DESIGN.md's task row: the priority circle completes, a tap opens the task's details, the "…" or a long press its dates; the project's own view leaves its name out. */
+/** DESIGN.md's task row: the priority circle completes, a tap opens the task's details, the "…" or a long press its dates; the project's own view leaves its name out. Do first is set in the details, like the priority. */
 export function TaskRow({
 	task,
 	today,
@@ -53,7 +53,8 @@ export function TaskRow({
 	const project =
 		task.project?.id === use(ProjectViewContext) ? undefined : task.project
 	const priorityColor = PRIORITY_COLORS[task.priority]
-	const hasMeta = due || task.labels.length > 0 || project
+	const isDoFirst = task.doFirst && !task.completedAt
+	const hasMeta = isDoFirst || due || task.labels.length > 0 || project
 
 	function openDateMenu() {
 		showDueDateSheet({
@@ -65,7 +66,9 @@ export function TaskRow({
 	}
 
 	return (
-		<View style={TASK_ROW_STYLES.row}>
+		<View
+			style={[TASK_ROW_STYLES.row, isDoFirst && TASK_ROW_STYLES.doFirstRow]}
+		>
 			<Pressable
 				accessibilityLabel={`Complete ${task.title}`}
 				accessibilityRole="button"
@@ -88,7 +91,9 @@ export function TaskRow({
 				}
 				style={styles.body}
 			>
-				<Text style={styles.title}>{task.title}</Text>
+				<Text style={[styles.title, isDoFirst && styles.doFirstTitle]}>
+					{task.title}
+				</Text>
 
 				{task.description && (
 					<Text numberOfLines={1} style={styles.description}>
@@ -100,6 +105,10 @@ export function TaskRow({
 
 				{hasMeta && (
 					<View style={styles.meta}>
+						{isDoFirst && (
+							<Text style={[styles.caption, styles.doFirst]}>Do first</Text>
+						)}
+
 						{due && (
 							<Text
 								style={[styles.caption, { color: DUE_TONE_COLORS[due.tone] }]}
@@ -143,9 +152,11 @@ export function TaskRow({
 const styles = StyleSheet.create({
 	body: { flex: 1, gap: 2 },
 	title: { ...TEXT.sm, color: COLORS.foreground },
+	doFirstTitle: { fontWeight: '500' },
 	description: { ...TEXT.label, color: COLORS.mutedForeground },
 	meta: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 8 },
 	caption: { ...TEXT.caption, color: COLORS.mutedForeground },
+	doFirst: { color: COLORS.primaryText },
 	more: {
 		width: 32,
 		height: 32,

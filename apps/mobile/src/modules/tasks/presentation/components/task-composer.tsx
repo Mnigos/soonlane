@@ -81,6 +81,7 @@ export function TaskComposer({
 	const [dueDate, setDueDate] = useState<CalendarDate | undefined>(
 		defaultDueDate
 	)
+	const [doFirst, setDoFirst] = useState(false)
 	const [isPickingLabels, setIsPickingLabels] = useState(false)
 	const scheduledDate = getScheduledDate(
 		undefined,
@@ -106,6 +107,7 @@ export function TaskComposer({
 			{
 				title: savedTitle,
 				dueDate: scheduledDate,
+				doFirst: scheduledDate ? doFirst : undefined,
 				priority,
 				repeat,
 				labelIds: pickedLabels.map(({ id }) => id),
@@ -114,6 +116,7 @@ export function TaskComposer({
 			{
 				onSuccess: () => {
 					reset()
+					setDoFirst(false)
 					setIsPickingLabels(false)
 					titleRef.current?.focus()
 				},
@@ -135,7 +138,10 @@ export function TaskComposer({
 				capture('date_picker_used', { choice, hasTime: false })
 				setDueDate(date)
 				pickDueDate()
-				if (!date) pickRepeat(undefined)
+				if (date) return
+
+				pickRepeat(undefined)
+				setDoFirst(false)
 			},
 		})
 	}
@@ -172,43 +178,59 @@ export function TaskComposer({
 						<LabelPicker onChange={pickLabels} value={pickedLabels} />
 					)}
 
-					<View style={styles.chips}>
-						<ComposerChip
-							accessibilityLabel={
-								scheduledDate ? `Due ${dueChip.text}` : 'No due date'
-							}
-							color={DUE_TONE_COLORS[dueChip.tone]}
-							onPress={openDateSheet}
-						>
-							{dueChip.text}
-						</ComposerChip>
+					<View style={styles.actions}>
+						<View style={styles.chips}>
+							<ComposerChip
+								accessibilityLabel={
+									scheduledDate ? `Due ${dueChip.text}` : 'No due date'
+								}
+								color={DUE_TONE_COLORS[dueChip.tone]}
+								onPress={openDateSheet}
+							>
+								{dueChip.text}
+							</ComposerChip>
 
-						<ComposerChip
-							accessibilityLabel={`Priority ${priority}`}
-							color={
-								priority === DEFAULT_TASK_PRIORITY
-									? undefined
-									: PRIORITY_COLORS[priority]
-							}
-							onPress={() => showPrioritySheet(priority, pickPriority)}
-						>
-							{priority === DEFAULT_TASK_PRIORITY ? 'Priority' : `P${priority}`}
-						</ComposerChip>
+							<ComposerChip
+								accessibilityLabel={`Priority ${priority}`}
+								color={
+									priority === DEFAULT_TASK_PRIORITY
+										? undefined
+										: PRIORITY_COLORS[priority]
+								}
+								onPress={() => showPrioritySheet(priority, pickPriority)}
+							>
+								{priority === DEFAULT_TASK_PRIORITY
+									? 'Priority'
+									: `P${priority}`}
+							</ComposerChip>
 
-						<ComposerChip
-							accessibilityLabel="Labels"
-							color={firstLabel && LABEL_COLORS[firstLabel.color ?? 'charcoal']}
-							isOpen={isPickingLabels}
-							onPress={() => {
-								// Focusing the title closes the picker and keeps the keyboard, so the card stays above it.
-								if (isPickingLabels) titleRef.current?.focus()
-								else setIsPickingLabels(true)
-							}}
-						>
-							{firstLabel?.name ?? 'Labels'}
+							{scheduledDate && (
+								<ComposerChip
+									accessibilityLabel="Do first"
+									isSelected={doFirst}
+									onPress={() => setDoFirst(isOn => !isOn)}
+								>
+									Do first
+								</ComposerChip>
+							)}
 
-							{pickedLabels.length > 1 && ` +${pickedLabels.length - 1}`}
-						</ComposerChip>
+							<ComposerChip
+								accessibilityLabel="Labels"
+								color={
+									firstLabel && LABEL_COLORS[firstLabel.color ?? 'charcoal']
+								}
+								isOpen={isPickingLabels}
+								onPress={() => {
+									// Focusing the title closes the picker and keeps the keyboard, so the card stays above it.
+									if (isPickingLabels) titleRef.current?.focus()
+									else setIsPickingLabels(true)
+								}}
+							>
+								{firstLabel?.name ?? 'Labels'}
+
+								{pickedLabels.length > 1 && ` +${pickedLabels.length - 1}`}
+							</ComposerChip>
+						</View>
 
 						<Pressable
 							accessibilityLabel="Add task"
@@ -249,16 +271,24 @@ const styles = StyleSheet.create({
 		borderTopRightRadius: 12,
 		backgroundColor: COLORS.card,
 	},
-	chips: {
+	actions: {
 		flexDirection: 'row',
-		alignItems: 'center',
-		gap: 4,
+		alignItems: 'flex-end',
+		gap: 8,
 		marginTop: 8,
+	},
+	// The padding centers the 28px chips of the last line on the 32px send button.
+	chips: {
+		flex: 1,
+		flexDirection: 'row',
+		flexWrap: 'wrap',
+		columnGap: 4,
+		rowGap: 8,
+		paddingVertical: 2,
 	},
 	send: {
 		width: 32,
 		height: 32,
-		marginLeft: 'auto',
 		alignItems: 'center',
 		justifyContent: 'center',
 		borderRadius: RADIUS.md,

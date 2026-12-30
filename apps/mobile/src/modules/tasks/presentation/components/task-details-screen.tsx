@@ -35,6 +35,7 @@ import {
 	PRIORITY_COLORS,
 } from '../task-colors.constants'
 import { DetailRow } from './detail-row'
+import { DoFirstField } from './do-first-field'
 import { DueDatePicker } from './due-date-picker'
 import { DueTimeField } from './due-time-field'
 import { GoalFields } from './goal-fields'
@@ -78,6 +79,7 @@ function TaskDetails({ task, today }: Readonly<TaskDetailsProps>) {
 	const [description, setDescription] = useState(openedTask.description ?? '')
 	const [dueDate, setDueDate] = useState(openedTask.dueDate)
 	const [dueTimeText, setDueTimeText] = useState(openedTask.dueTime ?? '')
+	const [doFirst, setDoFirst] = useState(openedTask.doFirst)
 	const [goalTarget, setGoalTarget] = useState(
 		openedTask.goal ? String(openedTask.goal.target) : ''
 	)
@@ -124,6 +126,7 @@ function TaskDetails({ task, today }: Readonly<TaskDetailsProps>) {
 			// The phone has no duration field: the task keeps its own, which goes with the time, as on the web.
 			durationMinutes:
 				dueTime.data === undefined ? undefined : openedTask.durationMinutes,
+			doFirst: scheduledDate ? doFirst : false,
 			priority,
 			repeat,
 			labels: pickedLabels,
@@ -221,6 +224,7 @@ function TaskDetails({ task, today }: Readonly<TaskDetailsProps>) {
 							setDueDate(undefined)
 							pickDueDate()
 							setDueTimeText('')
+							setDoFirst(false)
 							pickRepeat(undefined)
 							setOpenPanel(undefined)
 						}}
@@ -258,6 +262,12 @@ function TaskDetails({ task, today }: Readonly<TaskDetailsProps>) {
 						</Text>
 					)}
 				</DetailRow>
+
+				<DoFirstField
+					dueDate={scheduledDate}
+					onChange={setDoFirst}
+					value={doFirst}
+				/>
 
 				<DetailRow
 					isOpen={openPanel === 'labels'}
