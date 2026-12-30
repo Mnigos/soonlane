@@ -2,8 +2,8 @@ import { NativeTabs } from 'expo-router/native-tabs'
 import { COLORS } from '@/tokens.gen'
 
 const TABS = [
-	{ name: 'index', label: 'Today', icon: 'calendar' },
-	{ name: 'upcoming', label: 'Upcoming', icon: 'calendar.day.timeline.left' },
+	{ name: 'index', label: 'Upcoming', icon: 'calendar.day.timeline.left' },
+	{ name: 'today', label: 'Today', icon: 'calendar' },
 	{ name: 'inbox', label: 'Inbox', icon: 'tray' },
 	{ name: 'browse', label: 'Browse', icon: 'square.grid.2x2' },
 ] as const

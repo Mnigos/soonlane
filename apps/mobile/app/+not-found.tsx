@@ -7,7 +7,7 @@ export default function NotFoundRoute() {
 			title="Screen not found"
 			description="This link does not open anything in Soonlane."
 		>
-			<TextLink href="/">Back to Today</TextLink>
+			<TextLink href="/">Back to Upcoming</TextLink>
 		</PlaceholderScreen>
 	)
 }
