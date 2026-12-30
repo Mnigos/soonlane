@@ -33,6 +33,17 @@ function isGoalReached(
 	return previous.goalProgress >= goal.target
 }
 
+/** Whether the task still repeats after the edit and has a date to move to; an absent repeat keeps what the locked row has. */
+function hasNextOccurrence(
+	previous: Pick<TaskRow, 'repeatUnit'>,
+	{ repeat, nextDueDate }: Pick<TaskUpdate, 'repeat' | 'nextDueDate'>
+) {
+	const isRepeating =
+		repeat === undefined ? previous.repeatUnit !== null : repeat !== null
+
+	return isRepeating && nextDueDate !== undefined
+}
+
 /** Replaces the task's labels with the owner's labels among `labelIds`. */
 async function replaceLabels(
 	transaction: Queries,
@@ -102,7 +113,8 @@ export async function updateTask(
 	const kept =
 		previous.goalTarget === null ? null : { target: previous.goalTarget }
 	const isCompleted = isGoalReached(goal === undefined ? kept : goal, previous)
-	const isAdvanced = isCompleted && nextDueDate !== undefined
+	const isAdvanced =
+		isCompleted && hasNextOccurrence(previous, { repeat, nextDueDate })
 	const treeProjectId = previous.parentId === null ? projectId : undefined
 	const columns = {
 		title,

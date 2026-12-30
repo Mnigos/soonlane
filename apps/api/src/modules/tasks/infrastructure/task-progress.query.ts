@@ -32,9 +32,11 @@ export async function updateProgress(
 			? amount
 			: sql<number>`case when ${isNotNull(before.repeatUnit)} and ${before.dueDate} is distinct from ${seenDueDate} then 0 else ${amount} end`
 	const progress = sql<number>`least(greatest(${before.progress} + ${applied}, 0), ${task.goalTarget})`
+	// From `before` for the same reason: SET and RETURNING must agree, also when the next occurrence keeps the due date.
 	const advances =
 		advance &&
-		sql`${progress} >= ${task.goalTarget} and ${task.dueDate} = ${advance.from} and ${isNotNull(task.repeatUnit)} and ${isNull(task.completedAt)}`
+		sql`${progress} >= ${task.goalTarget} and ${before.dueDate} = ${advance.from} and ${isNotNull(before.repeatUnit)} and ${isNull(before.completedAt)}`
+	const isClosed = sql<boolean>`${before.completedAt} is null and ${task.completedAt} is not null`
 	const [row] = await database
 		.with(before)
 		.update(task)
@@ -61,7 +63,9 @@ export async function updateProgress(
 		.returning({
 			...getColumns(task),
 			logged: sql<number>`${progress} - ${before.progress}`,
-			completed: sql<boolean>`${task.dueDate} <> ${before.dueDate} or (${before.completedAt} is null and ${task.completedAt} is not null)`,
+			completed: advances
+				? sql<boolean>`${advances} or (${isClosed})`
+				: isClosed,
 			previousDueDate: before.dueDate,
 			previousProgress: before.progress,
 			previousDoFirst: before.doFirst,
