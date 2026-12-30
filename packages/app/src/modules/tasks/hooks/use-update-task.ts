@@ -11,6 +11,7 @@ import {
 	useMutation,
 	useQueryClient,
 } from '@tanstack/react-query'
+import type { z } from 'zod'
 import { getHostPorts } from '../../../host-ports.client'
 import { orpcQuery } from '../../../rpc-query.client'
 import {
@@ -25,6 +26,42 @@ import {
 	refreshTaskLists,
 	withMovedTask,
 } from '../helpers/task-list.helper'
+
+type SaveTaskInput = z.input<typeof editTaskInputSchema>
+
+/** A save's Do first value; the object itself tells one save from a later one with the same value. */
+interface SubmittedDoFirst {
+	value: boolean
+}
+
+/** The Do first value of each task's latest unsettled save, whichever card, menu or row made it. */
+const submittedDoFirst = new Map<string, SubmittedDoFirst>()
+
+/** The Do first value a task is being saved with, undefined once that save settles; an optimistic change reaches `task` a render late. */
+export function getSubmittedDoFirst(id: string) {
+	return submittedDoFirst.get(id)?.value
+}
+
+/**
+ * Runs a save with its Do first value recorded until it settles, unless a later save has replaced the value.
+ * The value is recorded before the save starts, since `onMutate` changes the lists only after an await.
+ */
+async function trackDoFirst<T>(edit: SaveTaskInput, save: () => Promise<T>) {
+	// Removing the date also removes Do first.
+	const value = edit.dueDate === null ? false : edit.doFirst
+
+	if (value === undefined) return await save()
+
+	const submitted = { value }
+	submittedDoFirst.set(edit.id, submitted)
+
+	try {
+		return await save()
+	} finally {
+		if (submittedDoFirst.get(edit.id) === submitted)
+			submittedDoFirst.delete(edit.id)
+	}
+}
 
 /** Like the server: absent keeps the goal, null removes it, a new target clamps the progress. */
 function getEditedGoal(
@@ -174,5 +211,20 @@ export function useUpdateTask(today: CalendarDate) {
 		})
 	)
 
-	return { updateTask: update.mutate, saveTask: update.mutateAsync }
+	async function saveTask(edit: SaveTaskInput) {
+		return await trackDoFirst(edit, async () => await update.mutateAsync(edit))
+	}
+
+	async function updateTask(edit: SaveTaskInput) {
+		try {
+			await saveTask(edit)
+		} catch {
+			// onError has already rolled back and shown the toast.
+		}
+	}
+
+	return {
+		updateTask: (edit: SaveTaskInput) => void updateTask(edit),
+		saveTask,
+	}
 }
