@@ -10,6 +10,7 @@ import {
 	type TaskPriority,
 	getDueDateShortcuts,
 	getEditedDueDate,
+	getEditedRule,
 } from '@soonlane/domain'
 
 /** The value an edit sends for a field: undefined while it matches the task's, so the save keeps it. */
@@ -33,6 +34,10 @@ interface PriorityChange {
 	priority: TaskPriority
 }
 
+interface DoFirstChange {
+	doFirst: boolean
+}
+
 /** What an edit card holds when saved, with the due date it shows. */
 export interface TaskDraft {
 	title: string
@@ -40,6 +45,8 @@ export interface TaskDraft {
 	dueDate: CalendarDate | undefined
 	dueTime: string | undefined
 	durationMinutes: number | undefined
+	/** Absent from a card without the Do first control, whose save keeps the task's. */
+	doFirst?: boolean
 	priority: TaskPriority
 	repeat: RepeatInput | undefined
 	labels: Label[]
@@ -91,6 +98,10 @@ export function getTaskEdit(task: Task, draft: TaskDraft) {
 			draft.durationMinutes,
 			task.durationMinutes
 		),
+		doFirst:
+			draft.doFirst === undefined
+				? undefined
+				: getChanged(draft.dueDate ? draft.doFirst : false, task.doFirst),
 		priority: getChanged(draft.priority, task.priority),
 		repeat,
 		labelIds: getChangedLabelIds(task, draft.labels),
@@ -139,6 +150,19 @@ export function getScheduledDate(
 	return date && getEditedDueDate(task, date, repeat?.unit)
 }
 
+/** The rule a composer's save keeps for the date it shows, with its anchor; undefined without a date or a rule. */
+export function getSavedRule(
+	task: Task | undefined,
+	scheduledDate: CalendarDate | undefined,
+	repeat: RepeatInput | undefined
+) {
+	if (!scheduledDate) return undefined
+
+	return task
+		? getEditedRule(task, scheduledDate, repeat)
+		: repeat && { ...repeat, anchor: scheduledDate }
+}
+
 /** The quick dates of a task's "…" menu: the date picker's, without Next weekend. */
 export function getMenuDateShortcuts(today: CalendarDate) {
 	return getDueDateShortcuts(today).filter(({ id }) => id !== 'next-weekend')
@@ -154,18 +178,28 @@ export function getNoDateHint(dueTime: string | undefined, hasRepeat: boolean) {
 }
 
 /**
- * The `tasks.edit` input of a task's "…" menu: only the due date (null for No date, which also drops the time and the rule)
- * or the priority, so a change made elsewhere stays. Undefined when the choice is what the task already has.
+ * The `tasks.edit` input of a task's "…" menu: only the due date (null for No date, which also drops the time, the rule and
+ * Do first), the priority or Do first, so a change made elsewhere stays. Undefined when the choice is what the task already
+ * has, or marks a task without a due date Do first.
  */
 export function getMenuEdit(
 	task: Task,
 	today: CalendarDate,
-	change: DueDateChange | PriorityChange
+	change: DueDateChange | PriorityChange | DoFirstChange
 ) {
 	if ('priority' in change)
 		return change.priority === task.priority
 			? undefined
 			: { id: task.id, today, priority: change.priority }
+
+	if ('doFirst' in change) {
+		const { doFirst } = change
+		const isUndated = doFirst && task.dueDate === undefined
+
+		return doFirst === task.doFirst || isUndated
+			? undefined
+			: { id: task.id, today, doFirst }
+	}
 
 	const { dueDate } = change
 	const isSame =

@@ -47,6 +47,7 @@ export const KEYBOARD_SHORTCUT_GROUPS: readonly KeyboardShortcutGroup[] = [
 			{ action: 'Edit task', keys: ['Enter'] },
 			{ action: 'Set date', keys: ['T'] },
 			{ action: 'Set priority', keys: ['1', '2', '3', '4'] },
+			{ action: 'Toggle do first', keys: ['F'] },
 			{ action: 'Save task', keys: [MOD_KEY, 'Enter'] },
 			{ action: 'Cancel or close', keys: ['Esc'] },
 		],

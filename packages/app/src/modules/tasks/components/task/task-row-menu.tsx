@@ -1,10 +1,14 @@
 import type { DatePickerChoice } from '@soonlane/analytics'
 import type { Task } from '@soonlane/contracts'
 import type { CalendarDate, TaskPriority } from '@soonlane/domain'
-import { MenuItem, MenuSeparator } from '@soonlane/ui/components/menu'
+import {
+	MenuCheckboxItem,
+	MenuItem,
+	MenuSeparator,
+} from '@soonlane/ui/components/menu'
 import { Popover, PopoverContent } from '@soonlane/ui/components/popover'
 import { Tooltip } from '@soonlane/ui/components/tooltip'
-import { ListTree, PencilLine } from 'lucide-react'
+import { ArrowUpToLine, ListTree, PencilLine } from 'lucide-react'
 import { type RefObject, useRef } from 'react'
 import {
 	getAddSubtaskState,
@@ -37,11 +41,13 @@ interface TaskRowMenuProps {
 	) => void
 	onPickingDateChange: (isPickingDate: boolean) => void
 	onPriorityChange: (priority: TaskPriority) => void
+	onDoFirstChange: (doFirst: boolean) => void
 }
 
 /**
- * A task row's "…" menu, also opened by a right-click on the row: Edit and Add subtask (left out at the deepest level), Date and Priority above Delete. A date, No date
- * or priority saves at once like the same change in the edit card; "More dates" opens the date picker under the "…" button.
+ * A task row's "…" menu, also opened by a right-click on the row: Edit, Add subtask (left out at the deepest level) and, for
+ * a task with a date, Do first, then Date and Priority above Delete. Do first, a date, No date or a priority saves at once
+ * like the same change in the edit card; "More dates" opens the date picker under the "…" button.
  */
 export function TaskRowMenu({
 	task,
@@ -56,6 +62,7 @@ export function TaskRowMenu({
 	onDateChange,
 	onPickingDateChange,
 	onPriorityChange,
+	onDoFirstChange,
 }: Readonly<TaskRowMenuProps>) {
 	const inputRef = useRef<HTMLInputElement>(null)
 	const noDateHint = getNoDateHint(task.dueTime, task.repeat !== undefined)
@@ -95,6 +102,17 @@ export function TaskRowMenu({
 					<Tooltip label={SUBTASK_LIMIT_HINT} side="left">
 						{addSubtaskItem}
 					</Tooltip>
+				)}
+
+				{task.dueDate && (
+					<MenuCheckboxItem
+						checked={task.doFirst}
+						closeOnClick
+						onCheckedChange={onDoFirstChange}
+					>
+						<ArrowUpToLine aria-hidden className="size-4" />
+						Do first
+					</MenuCheckboxItem>
 				)}
 
 				<MenuSeparator />
