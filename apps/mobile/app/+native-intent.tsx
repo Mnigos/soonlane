@@ -31,7 +31,8 @@ export const redirectSystemPath: NativeIntent['redirectSystemPath'] = ({
 
 	if (url?.pathname === ANDROID_CALLBACK_PATH) return initial ? '/' : ''
 	if (url === null || COOKIE_PATTERN.test(decodeFully(url.href))) return '/'
-	if (LEGACY_UPCOMING_PATTERN.test(`${url.host}${url.pathname}`)) return '/'
+	if (LEGACY_UPCOMING_PATTERN.test(decodeFully(`${url.host}${url.pathname}`)))
+		return '/'
 
 	return `${url.protocol}//${url.host}${url.pathname}`
 }
