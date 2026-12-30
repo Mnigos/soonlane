@@ -45,15 +45,23 @@ const ROW_ABOVE_OPEN_CLASS = 'relative z-10'
 const ROW_CONTROL_CLASS =
 	'-my-1.5 opacity-0 group-focus-within/task:opacity-100 group-hover/task:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100'
 
+/** A plain row: the hairline below it and its own focus outline. */
+const PLAIN_ROW_CLASS =
+	'rounded-xs border-b focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary focus-visible:outline-solid'
+/** A Do first row stands clear of its neighbours instead of the hairline; `isolate` keeps its surface behind its own text only. */
+const DO_FIRST_ROW_CLASS = 'isolate my-1.5'
 /**
- * A Do first row's tint and teal rule on the left; only that side is teal, so the hairline below stays grey. The negative
- * margins equal the border and padding, so the circle, title and "…" line up with other rows; on phones the rule sits
- * closer to the circle, which leaves the chevron room in the 24px page gutter.
+ * A Do first row's lifted surface, a layer behind the row, so the circle, title and "…" line up with other rows: it
+ * reaches into the page gutter, clips the teal rail to its rounded corners and carries the row's focus outline. The row
+ * itself clips nothing, which keeps the chevron left of it and the outline whole.
  */
-const DO_FIRST_ROW_CLASS =
-	'-mr-1 -ml-1.5 border-l-2 border-l-primary bg-card pr-1 pl-1 md:-ml-3 md:pl-2.5'
-/** Keeps the chevron left of the teal rule: `right-full` starts inside the 2px border, and the narrower phone width fits the gutter. */
-const DO_FIRST_CHEVRON_CLASS = 'mr-0.5 w-4.5 md:w-6'
+const DO_FIRST_SURFACE_CLASS =
+	'pointer-events-none absolute -inset-x-1.5 inset-y-0 -z-10 overflow-hidden rounded-lg bg-popover/50 inset-shadow-[0_1px_0_--alpha(var(--color-foreground)/6%)] inset-ring inset-ring-border shadow-[0_1px_2px_--alpha(var(--color-black)/30%),0_4px_10px_-4px_--alpha(var(--color-black)/40%)] before:absolute before:inset-y-0 before:left-0 before:w-0.75 before:bg-primary group-focus-visible/task:outline-2 group-focus-visible/task:outline-offset-2 group-focus-visible/task:outline-primary group-focus-visible/task:outline-solid md:-inset-x-3'
+/** Widens the title button's click area and focus outline to the lifted surface. */
+const DO_FIRST_OPEN_CLASS =
+	'after:-inset-x-1.5 after:rounded-lg md:after:-inset-x-3'
+/** Keeps the chevron left of the lifted surface; the narrower phone width fits what is left of the 24px page gutter. */
+const DO_FIRST_CHEVRON_CLASS = 'mr-1.5 w-4.5 md:mr-3 md:w-6'
 
 export function TaskItem({
 	task,
@@ -151,8 +159,8 @@ export function TaskItem({
 		// oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- the row takes focus only from J and K, then its keys act on the task
 		<li
 			className={cn(
-				'group/task relative flex scroll-mt-36 gap-2.5 rounded-xs border-b py-2.5 outline-hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary focus-visible:outline-solid',
-				task.doFirst && DO_FIRST_ROW_CLASS
+				'group/task relative flex scroll-mt-36 gap-2.5 py-2.5 outline-hidden',
+				task.doFirst ? DO_FIRST_ROW_CLASS : PLAIN_ROW_CLASS
 			)}
 			data-task-id={task.id}
 			onContextMenu={openAtPointer}
@@ -160,6 +168,8 @@ export function TaskItem({
 			ref={keepFocusAfterMove}
 			tabIndex={-1}
 		>
+			{task.doFirst && <div aria-hidden className={DO_FIRST_SURFACE_CLASS} />}
+
 			{task.subtasks && (
 				<button
 					aria-expanded={isExpanded}
@@ -196,7 +206,10 @@ export function TaskItem({
 					)}
 				>
 					<button
-						className="cursor-pointer text-left outline-hidden after:absolute after:inset-0 after:rounded-xs focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-primary focus-visible:after:outline-solid"
+						className={cn(
+							'cursor-pointer text-left outline-hidden after:absolute after:inset-0 after:rounded-xs focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-primary focus-visible:after:outline-solid',
+							task.doFirst && DO_FIRST_OPEN_CLASS
+						)}
 						id={titleId}
 						onClick={() => setIsViewing(true)}
 						type="button"
