@@ -71,8 +71,6 @@ export function TaskRow({
 		>
 			{isDoFirst && (
 				<View pointerEvents="none" style={TASK_ROW_STYLES.doFirstSurface}>
-					<View style={TASK_ROW_STYLES.doFirstBorder} />
-
 					<View style={TASK_ROW_STYLES.doFirstRail} />
 				</View>
 			)}
