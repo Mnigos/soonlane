@@ -69,6 +69,14 @@ export function TaskRow({
 		<View
 			style={[TASK_ROW_STYLES.row, isDoFirst && TASK_ROW_STYLES.doFirstRow]}
 		>
+			{isDoFirst && (
+				<View pointerEvents="none" style={TASK_ROW_STYLES.doFirstSurface}>
+					<View style={TASK_ROW_STYLES.doFirstBorder} />
+
+					<View style={TASK_ROW_STYLES.doFirstRail} />
+				</View>
+			)}
+
 			<Pressable
 				accessibilityLabel={`Complete ${task.title}`}
 				accessibilityRole="button"
