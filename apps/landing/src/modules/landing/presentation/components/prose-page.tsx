@@ -1,5 +1,6 @@
 import type { MDXContent } from 'mdx/types'
-import type { ComponentProps, ReactNode } from 'react'
+import type { ComponentProps, ComponentType, ReactNode } from 'react'
+import { ProseLink } from './prose-link'
 
 const PROSE_COMPONENTS = {
 	h2: ({ children, ...props }: ComponentProps<'h2'>) => (
@@ -17,14 +18,6 @@ const PROSE_COMPONENTS = {
 	),
 	ol: (props: ComponentProps<'ol'>) => (
 		<ol className="flex list-decimal flex-col gap-2 pl-5" {...props} />
-	),
-	a: ({ children, ...props }: ComponentProps<'a'>) => (
-		<a
-			className="rounded-sm text-foreground underline underline-offset-4"
-			{...props}
-		>
-			{children}
-		</a>
 	),
 	strong: (props: ComponentProps<'strong'>) => (
 		<strong className="font-semibold text-foreground" {...props} />
@@ -51,12 +44,15 @@ interface ProsePageProps {
 	title: string
 	byline: ReactNode
 	content: MDXContent
+	/** Renders the links in the text. */
+	link?: ComponentType<ComponentProps<'a'>>
 }
 
 export function ProsePage({
 	title,
 	byline,
 	content: Content,
+	link = ProseLink,
 }: Readonly<ProsePageProps>) {
 	return (
 		<main className="mx-auto w-full max-w-[680px] flex-1 px-4 py-12 sm:px-6 sm:py-16">
@@ -72,7 +68,7 @@ export function ProsePage({
 					</p>
 				</header>
 
-				<Content components={PROSE_COMPONENTS} />
+				<Content components={{ ...PROSE_COMPONENTS, a: link }} />
 			</article>
 		</main>
 	)

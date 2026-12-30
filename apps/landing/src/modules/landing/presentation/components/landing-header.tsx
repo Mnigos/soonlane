@@ -1,7 +1,10 @@
 import { cn } from '@soonlane/ui/cn'
 import { buttonVariants } from '@soonlane/ui/components/button'
 import { Link } from '@tanstack/react-router'
-import { carryCampaignParams } from '@/modules/analytics/presentation/helpers/campaign-link.helper'
+import {
+	getCtaHandlers,
+	getSignInHandlers,
+} from '@/modules/analytics/presentation/helpers/landing-cta.helper'
 import { APP_ORIGIN } from '../landing-environment.constants'
 import { GITHUB_URL, SITE_NAME, LANDING_PAGE_LINKS } from '../landing.constants'
 import { GetStartedButton } from './get-started-button'
@@ -40,6 +43,7 @@ export function LandingHeader() {
 						aria-label="Soonlane on GitHub"
 						className={buttonVariants({ variant: 'ghost', size: 'icon' })}
 						href={GITHUB_URL}
+						{...getCtaHandlers('github', 'header')}
 					>
 						<GithubIcon />
 					</a>
@@ -59,13 +63,12 @@ export function LandingHeader() {
 					<a
 						className={buttonVariants({ variant: 'ghost', size: 'sm' })}
 						href={`${APP_ORIGIN}/login`}
-						onAuxClick={carryCampaignParams}
-						onClick={carryCampaignParams}
+						{...getSignInHandlers('header')}
 					>
 						Log in
 					</a>
 
-					<GetStartedButton compact />
+					<GetStartedButton compact location="header" />
 				</div>
 			</div>
 		</header>

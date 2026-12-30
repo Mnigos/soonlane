@@ -30,6 +30,11 @@ export function useCreateTaskMutation(
 					hasDescription: task.description !== undefined,
 					hasTime: task.dueTime !== undefined,
 					hasDuration: task.durationMinutes !== undefined,
+					hasProject: task.project !== undefined,
+					hasLabels: task.labels.length > 0,
+					hasRepeat: task.repeat !== undefined,
+					hasGoal: task.goal !== undefined,
+					isSubtask: task.parent !== undefined,
 					isOverdue: (properties.dueInDays ?? 0) < 0,
 				})
 				await refreshTaskLists(queryClient)

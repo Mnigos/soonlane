@@ -1,3 +1,4 @@
+import type { RescheduleSource } from '@soonlane/analytics'
 import {
 	type ListTasksOutput,
 	rescheduleTasksInputSchema,
@@ -14,9 +15,9 @@ import {
 } from '../helpers/task-list.helper'
 
 /** Moves tasks to another day at once (optimistically), keeping their due times. */
-export function useRescheduleTasks() {
+export function useRescheduleTasks(source: RescheduleSource) {
 	const queryClient = useQueryClient()
-	const { showToast } = getHostPorts()
+	const { capture, showToast } = getHostPorts()
 	const listKey = orpcQuery.tasks.list.key()
 
 	const reschedule = useMutation(
@@ -52,6 +53,8 @@ export function useRescheduleTasks() {
 
 				return { removed }
 			},
+			onSuccess: ({ tasks }) =>
+				capture('tasks_rescheduled', { count: tasks.length, source }),
 			// Puts back only these tasks, so concurrent changes to the lists survive.
 			onError: (_error, { ids }, context) => {
 				for (const { key, placements } of context?.removed ?? [])

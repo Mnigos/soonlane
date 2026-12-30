@@ -22,7 +22,7 @@ const TOAST_ID = 'linear-typed-pins'
  */
 export function useTypedLinearIssues() {
 	const { data } = useQuery(orpcQuery.linear.status.queryOptions())
-	const { pin } = useLinearPinMutations()
+	const { pin } = useLinearPinMutations('typed')
 	const { showToast } = getHostPorts()
 
 	function readIssues(text: string, openedText = '') {

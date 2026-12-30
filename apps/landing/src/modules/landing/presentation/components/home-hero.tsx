@@ -1,5 +1,6 @@
 import { buttonVariants } from '@soonlane/ui/components/button'
 import { Download } from 'lucide-react'
+import { getCtaHandlers } from '@/modules/analytics/presentation/helpers/landing-cta.helper'
 import { HOME_HERO } from '../home.constants'
 import { GITHUB_URL, MAC_DOWNLOAD_URL } from '../landing.constants'
 import { GithubIcon } from './github-icon'
@@ -21,7 +22,7 @@ export function HomeHero() {
 			</div>
 
 			<div className="mt-8 flex flex-col items-start gap-5">
-				<HomeCallToAction />
+				<HomeCallToAction location="hero" />
 
 				<p className="signed-in:hidden text-sm text-secondary-foreground">
 					{HOME_HERO.todoistImportLine}
@@ -31,6 +32,7 @@ export function HomeHero() {
 					<a
 						className={buttonVariants({ variant: 'outline', size: 'lg' })}
 						href={MAC_DOWNLOAD_URL}
+						{...getCtaHandlers('mac_download', 'hero')}
 					>
 						<Download aria-hidden />
 						{HOME_HERO.macDownloadLabel}
@@ -44,6 +46,7 @@ export function HomeHero() {
 				<a
 					className="inline-flex items-center gap-2 rounded-sm text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
 					href={GITHUB_URL}
+					{...getCtaHandlers('github', 'hero')}
 				>
 					<GithubIcon className="size-4" />
 					{HOME_HERO.githubLabel}

@@ -1,3 +1,4 @@
+import { capture } from '@soonlane/analytics/client'
 import {
 	isAccountChangedAnswer,
 	isRefusedMcpClientRequest,
@@ -15,6 +16,7 @@ import {
 	type McpAccess,
 	type McpClientRequest,
 	readAccessChoice,
+	readGrantedAccess,
 	toScope,
 } from '../helpers/mcp-client-request.helper'
 import { AccessCheckboxes } from './access-checkboxes'
@@ -92,7 +94,11 @@ export function AllowScreen({
 	})
 	const answering = useMutation({
 		mutationFn: answer,
-		onSuccess: setInterruption,
+		onSuccess: (refusal, { scope }) => {
+			setInterruption(refusal)
+			if (!refusal && scope)
+				capture('mcp_agent_connected', { access: readGrantedAccess(scope) })
+		},
 	})
 	const name = nameQuery.data ?? host ?? MCP_CLIENT_NAME_FALLBACK
 	// No choice before the agent's name is known, nor after one was sent.

@@ -16,7 +16,7 @@ import {
 
 export function useLogProgress(today: CalendarDate) {
 	const queryClient = useQueryClient()
-	const { showToast } = getHostPorts()
+	const { capture, showToast } = getHostPorts()
 	const listKey = orpcQuery.tasks.list.key()
 	const mutationKey = orpcQuery.tasks.logProgress.mutationKey()
 	const undoCallbacks = getUndoCallbacks(queryClient, today)
@@ -54,6 +54,7 @@ export function useLogProgress(today: CalendarDate) {
 			// No snapshot to restore: it would drop newer logs; the refetch below brings the server's progress.
 			onError: () => showToast('Could not log progress. Try again.'),
 			onSuccess: ({ task, logged, completed }) => {
+				capture('goal_progress_logged', { completed: completed !== undefined })
 				if (!completed) return
 
 				// Nothing to unlog when an open task already at its target completes, so Undo just reopens it.

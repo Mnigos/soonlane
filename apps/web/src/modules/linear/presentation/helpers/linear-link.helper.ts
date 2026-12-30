@@ -1,3 +1,4 @@
+import { captureOnRender } from '@soonlane/analytics/client'
 import { LINEAR_COPY } from '@soonlane/app/linear/helpers/linear-copy.constants'
 import { orpcQuery } from '@soonlane/app/rpc-query'
 import {
@@ -37,17 +38,26 @@ async function readStatus(queryClient: QueryClient) {
 	}
 }
 
-/** Names the workspace the link added; a re-link of a connected workspace adds none, so it reads "Linear connected". */
-function toConnectedToast(status: LinearStatus | undefined, known = '') {
+/**
+ * Tracks a finished link and returns its toast, which names the workspace the link added; a re-link of a connected workspace adds none, so it
+ * reads "Linear connected" and is not tracked. The page leaves its `returned` URL before the event goes out, so a reload cannot send it again.
+ */
+function finishLink(status: LinearStatus | undefined, known = '') {
 	if (status?.state !== 'connected') return LINEAR_COPY.errorConnect
 
 	const knownIds = new Set(known.split(','))
-	const workspace = status.connections.find(
-		({ id }) => !knownIds.has(id)
-	)?.workspace
+	const added = status.connections.find(({ id }) => !knownIds.has(id))
 
-	return workspace
-		? LINEAR_COPY.toastWorkspaceConnected.replace('{workspace}', workspace)
+	if (added)
+		captureOnRender('linear_connected', {
+			workspaceCount: status.connections.length,
+		})
+
+	return added?.workspace
+		? LINEAR_COPY.toastWorkspaceConnected.replace(
+				'{workspace}',
+				added.workspace
+			)
 		: LINEAR_COPY.toastConnected
 }
 
@@ -87,7 +97,7 @@ export async function runLinearLink(
 		toast(
 			error
 				? (LINK_ERROR_COPY[error] ?? LINEAR_COPY.errorConnect)
-				: toConnectedToast(status, known)
+				: finishLink(status, known)
 		)
 
 		return false
