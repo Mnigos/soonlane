@@ -52,14 +52,14 @@ const PLAIN_ROW_CLASS =
 const DO_FIRST_ROW_CLASS = 'isolate my-1.5'
 /**
  * A Do first row's lifted surface, a layer behind the row, so the circle, title and "…" line up with other rows: it
- * reaches into the page gutter, clips the teal rail to its rounded corners and carries the row's focus outline. The row
- * itself clips nothing, which keeps the chevron left of it and the outline whole.
+ * reaches into the left page gutter, ends with the column on the right and carries the row's focus outline. The teal rail
+ * is an inset shadow, which follows the rounded corners where a left border would end in a miter.
  */
 const DO_FIRST_SURFACE_CLASS =
-	'pointer-events-none absolute -inset-x-1.5 inset-y-0 -z-10 overflow-hidden rounded-lg bg-popover/50 inset-shadow-[0_1px_0_--alpha(var(--color-foreground)/6%)] inset-ring inset-ring-border shadow-[0_1px_2px_--alpha(var(--color-black)/30%),0_4px_10px_-4px_--alpha(var(--color-black)/40%)] before:absolute before:inset-y-0 before:left-0 before:w-0.75 before:bg-primary group-focus-visible/task:outline-2 group-focus-visible/task:outline-offset-2 group-focus-visible/task:outline-primary group-focus-visible/task:outline-solid md:-inset-x-3'
+	'pointer-events-none absolute inset-y-0 right-0 -left-1.5 -z-10 rounded-md bg-background shadow-[inset_3px_0_0_0_var(--color-primary),inset_0_1px_0_--alpha(var(--color-foreground)/2.5%),0_2px_5px_-2px_--alpha(var(--color-black)/30%)] group-focus-visible/task:outline-2 group-focus-visible/task:outline-offset-2 group-focus-visible/task:outline-primary group-focus-visible/task:outline-solid md:-left-3'
 /** Widens the title button's click area and focus outline to the lifted surface. */
 const DO_FIRST_OPEN_CLASS =
-	'after:-inset-x-1.5 after:rounded-lg md:after:-inset-x-3'
+	'after:right-0 after:-left-1.5 after:rounded-md md:after:-left-3'
 /** Keeps the chevron left of the lifted surface; the narrower phone width fits what is left of the 24px page gutter. */
 const DO_FIRST_CHEVRON_CLASS = 'mr-1.5 w-4.5 md:mr-3 md:w-6'
 
